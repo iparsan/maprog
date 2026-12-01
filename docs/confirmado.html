@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1B5E20">
+<title>Cuenta confirmada · Maprog</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Roboto,"Segoe UI",system-ui,sans-serif;background:linear-gradient(170deg,#E8F5E9 0%,#C8E6C9 100%);color:#1B2B1C;padding:24px}
+.tarjeta{position:relative;z-index:1;background:#fff;max-width:440px;width:100%;border-radius:28px;padding:40px 32px 32px;text-align:center;box-shadow:0 10px 40px rgba(27,94,32,.18)}
+.logo{width:96px;height:96px;border-radius:24px;background:#1B5E20;margin:0 auto 20px;display:block}
+.check{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#2E7D32;color:#fff;font-size:26px;font-weight:700;margin-bottom:8px}
+h1{font-size:28px;margin:8px 0 12px;color:#1B5E20}
+p{font-size:17px;line-height:1.5;color:#3C4A3D;margin:0 0 16px}
+ol{text-align:left;background:#F1F8E9;border-radius:16px;padding:16px 16px 16px 40px;margin:8px 0 24px;font-size:16px;line-height:1.6;color:#2B3A2C}
+.marca{font-weight:700;color:#2E7D32}
+.aviso{background:#FFF3E0;border-left:5px solid #FF6D00;text-align:left;border-radius:12px;padding:12px 16px;font-size:15px;display:none}
+small{display:block;color:#5F6F60;font-size:13px;margin-top:16px}
+.montes{position:fixed;left:0;right:0;bottom:0;width:100%;height:28vh;z-index:0}
+</style>
+</head>
+<body>
+<main class="tarjeta">
+<svg class="logo" viewBox="0 0 108 108" role="img" aria-label="Logo de Maprog"><path fill="#A5D6A7" d="M22,74 L44,42 L56,58 L66,46 L86,74 Z"/><path fill="#fff" d="M44,42 L50,51 L46,50 L42,54 L39,49 Z"/><path fill="none" stroke="#FFEB3B" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" d="M28,80 C40,72 50,82 62,72 S76,62 80,56"/><path fill="#FF7043" d="M80,36 C74,36 70,40.5 70,46 C70,53 80,62 80,62 C80,62 90,53 90,46 C90,40.5 86,36 80,36 Z"/><circle fill="#fff" cx="80" cy="46" r="4"/></svg>
+<div class="check" aria-hidden="true">✓</div>
+<h1 id="titulo">¡Cuenta confirmada!</h1>
+<p id="texto">Tu correo ya está verificado. Ya formas parte de <span class="marca">Maprog</span>.</p>
+<div class="aviso" id="aviso">Este enlace ya se había usado o ha caducado, pero no pasa nada: si te registraste, tu cuenta ya está activa. Si no puedes entrar, regístrate de nuevo desde la app.</div>
+<ol>
+<li>Vuelve a la app <span class="marca">Maprog</span>.</li>
+<li>Entra en la pestaña <strong>Perfil</strong>.</li>
+<li>Inicia sesión con tu correo y tu contraseña.</li>
+</ol>
+<p style="margin:0">¡A por la próxima ruta! 🥾</p>
+<small>Ya puedes cerrar esta página.</small>
+</main>
+<svg class="montes" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="#81C784" d="M0,300 L0,190 L180,90 L330,200 L480,110 L650,230 L820,80 L1000,190 L1200,120 L1200,300 Z"/><path fill="#2E7D32" d="M0,300 L0,240 L220,160 L420,250 L600,170 L800,260 L1000,180 L1200,240 L1200,300 Z"/><path fill="none" stroke="#FF6D00" stroke-width="5" stroke-linecap="round" stroke-dasharray="14 12" d="M60,290 C260,230 380,290 560,240 S900,230 1140,200"/></svg>
+<script>
+(function(){
+  var h = location.hash + location.search;
+  if (/error/.test(h)) {
+    document.getElementById('aviso').style.display = 'block';
+    document.getElementById('titulo').textContent = 'Enlace ya usado o caducado';
+    document.getElementById('texto').textContent = 'Revisa el aviso de abajo para saber qué hacer.';
+    document.querySelector('.check').textContent = '!';
+    document.querySelector('.check').style.background = '#FF6D00';
+  }
+  if (location.hash || location.search) history.replaceState(null, '', location.pathname);
+})();
+</script>
+</body>
+</html>
