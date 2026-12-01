@@ -198,10 +198,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
                         }
                     }
                 }
-                androidx.compose.material3.SmallFloatingActionButton(
-                    onClick = { MapPrefs.next(ctx) },
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
-                ) { Text(MapPrefs.layer.short.take(2)) }
+                com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp))
                 selected?.let { r ->
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
                         TrailCard(r.name, r.activity, r.distanceM, r.elevGainM, r.difficulty, authorLabel(r), r.trailRank, r.clapsCount, r.coverUrl) { onOpenRemote(r.id) }

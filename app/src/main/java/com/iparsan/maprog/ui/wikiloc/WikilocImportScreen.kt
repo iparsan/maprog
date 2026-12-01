@@ -8,6 +8,8 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebResourceResponse
+import android.webkit.WebResourceRequest
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -247,6 +249,29 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
             override fun onPageFinished(view: WebView?, url: String?) {
                 view?.evaluateJavascript(CAPTURE_SCRIPT, null)
             }
+
+            /**
+             * Wikiloc entrega el archivo una sola vez: si el navegador lo pidiera y luego Maprog lo pidiera otra vez,
+             * la segunda petición da «403». Por eso Maprog hace él mismo esa única petición (con la sesión del usuario):
+             * si la respuesta es un archivo, se queda con él y lo importa; si es una página normal, deja que la cargue el navegador.
+             */
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val req = request ?: return null
+                if (!req.method.equals("GET", true)) return null
+                val u = req.url.toString()
+                if (!u.startsWith("http")) return null
+                val accept = req.requestHeaders["Accept"] ?: req.requestHeaders["accept"] ?: ""
+                val navegacion = req.isForMainFrame || accept.contains("text/html")
+                if (!navegacion && !PosibleArchivo.matches(u)) return null
+                if (EstaticoRegex.containsMatchIn(u.substringBefore('?'))) return null
+                val r = fetchOnce(u, req.requestHeaders) ?: return null
+                if (!r.isFile) return null // página normal: la carga el navegador como siempre
+                web.post { handleBytes(r.bytes) }
+                return WebResourceResponse(
+                    "text/html", "utf-8",
+                    ByteArrayInputStream(PAGINA_IMPORTANDO.toByteArray(Charsets.UTF_8)),
+                )
+            }
         }
 
         web.setDownloadListener { dlUrl, _, _, _, _ ->
@@ -329,17 +354,17 @@ private const val CAPTURE_SCRIPT = """
       .then(function (b) { if (b) leer(b); else MaprogBridge.fail('no es un archivo'); })
       .catch(function (e) { MaprogBridge.fail(String(e)); });
   };
-  document.addEventListener('submit', function (e) {
-    var f = e.target;
-    if (!f || f.__maprogPass) return;
+  // Envía el formulario de descarga con fetch (una sola petición) y entrega el archivo a Maprog.
+  // Devuelve true si se ha encargado del envío.
+  var envioOriginal = HTMLFormElement.prototype.submit;
+  function capturar(f, submitter) {
+    if (!f || f.__maprogPass) return false;
     var act = f.getAttribute('action') || location.href;
-    if (!/download/i.test(act + ' ' + location.href)) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    if (!/download|descarg|file/i.test(act + ' ' + location.href)) return false;
     var fd;
-    try { fd = new FormData(f, e.submitter); } catch (x) {
+    try { fd = new FormData(f, submitter); } catch (x) {
       fd = new FormData(f);
-      if (e.submitter && e.submitter.name) fd.append(e.submitter.name, e.submitter.value);
+      if (submitter && submitter.name) fd.append(submitter.name, submitter.value);
     }
     var metodo = (f.getAttribute('method') || 'GET').toUpperCase();
     var url = new URL(act, location.href);
@@ -353,12 +378,64 @@ private const val CAPTURE_SCRIPT = """
         // La respuesta es una página (p. ej. pedir iniciar sesión): se envía el formulario normal
         MaprogBridge.notAFile();
         f.__maprogPass = true;
-        if (e.submitter && f.requestSubmit) f.requestSubmit(e.submitter); else f.submit();
+        if (submitter && f.requestSubmit) f.requestSubmit(submitter); else envioOriginal.call(f);
       })
       .catch(function (err) { MaprogBridge.fail(String(err)); });
+    return true;
+  }
+  // Algunas webs envían el formulario por código (form.submit()), que no lanza el evento «submit»
+  HTMLFormElement.prototype.submit = function () {
+    if (!capturar(this, null)) return envioOriginal.call(this);
+  };
+  document.addEventListener('submit', function (e) {
+    if (capturar(e.target, e.submitter)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 })();
 """
+
+/** URLs que pueden ser el archivo aunque no sean una navegación (descargas lanzadas por la página). */
+private val PosibleArchivo = Regex("""(download|tofile|export|/file|\.gpx|\.kml|\.kmz|\.zip|\.fit|\.tcx)""", RegexOption.IGNORE_CASE)
+private val EstaticoRegex = Regex("""\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|mp4|json)$""", RegexOption.IGNORE_CASE)
+
+private const val PAGINA_IMPORTANDO = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;color:#1b5e20;text-align:center}</style>
+</head><body><div><div style="font-size:48px">✓</div><p>Ruta recibida.<br>Abriéndola en Maprog…</p></div></body></html>"""
+
+private class Respuesta(val isFile: Boolean, val bytes: ByteArray)
+
+/**
+ * Hace la petición con la sesión del navegador integrado (cookies y cabeceras de la propia página)
+ * y guarda las cookies nuevas. Devuelve null si falla (y entonces el navegador la hace por su cuenta).
+ */
+private fun fetchOnce(url: String, headers: Map<String, String>): Respuesta? = runCatching {
+    val cm = CookieManager.getInstance()
+    val conn = URL(url).openConnection() as HttpURLConnection
+    conn.instanceFollowRedirects = true
+    conn.connectTimeout = 20_000
+    conn.readTimeout = 30_000
+    // Se copian las cabeceras del navegador (salvo cookies y compresión, que gestiona la conexión)
+    headers.forEach { (k, v) ->
+        if (!k.equals("Cookie", true) && !k.equals("Accept-Encoding", true) && !k.equals("Range", true)) conn.setRequestProperty(k, v)
+    }
+    cm.getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
+    try {
+        val code = conn.responseCode
+        conn.headerFields.filterKeys { it != null && it.equals("Set-Cookie", true) }.values.flatten()
+            .forEach { cm.setCookie(conn.url.toString(), it) }
+        cm.flush()
+        val ct = conn.contentType.orEmpty().lowercase()
+        val cd = conn.getHeaderField("Content-Disposition").orEmpty().lowercase()
+        val esArchivo = code in 200..299 && (
+            cd.contains("attachment") || cd.contains(".gpx") || cd.contains(".zip") ||
+                ct.contains("gpx") || ct.contains("zip") || ct.contains("octet-stream") ||
+                ct.contains("application/xml") || ct.contains("text/xml")
+            )
+        if (!esArchivo) return@runCatching Respuesta(false, ByteArray(0))
+        Respuesta(true, conn.inputStream.use { it.readBytes() })
+    } finally {
+        conn.disconnect()
+    }
+}.getOrNull()
 
 /** Descarga el archivo con la misma sesión (cookies) del navegador integrado. */
 private suspend fun download(url: String, userAgent: String?, referer: String?): ByteArray = withContext(Dispatchers.IO) {

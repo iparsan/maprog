@@ -184,9 +184,7 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
 
         // ---- Controles del mapa ----
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallFloatingActionButton(onClick = { MapPrefs.next(ctx) }) {
-                Icon(Icons.Filled.Layers, "Cambiar mapa (ahora: ${layer.label})")
-            }
+            com.iparsan.maprog.ui.components.LayerPicker()
             SmallFloatingActionButton(onClick = { followMe = !followMe }) {
                 Text(if (followMe) "🎯" else "📍")
             }
@@ -354,8 +352,20 @@ private fun FollowBanner(rec: RecState) {
     Column(
         Modifier.fillMaxWidth().background(if (off) RecRed else Color(0xE6FF6D00)).padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        if (off) {
-            Text("⚠️ Te has salido de la ruta (${rec.offRouteM.toInt()} m)", color = Color.White, fontWeight = FontWeight.Bold)
+        // Lejos de la ruta sin haber empezado: no es «salirse», es que aún no has llegado al inicio
+        val farFromStart = off && doneM < 1 && rec.offRouteM > 1000
+        if (farFromStart) {
+            Text("📍 El inicio de la ruta está a ${Fmt.km(rec.offRouteM)}", color = Color.White, fontWeight = FontWeight.Bold)
+            f.points.firstOrNull()?.let { start ->
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                TextButton(onClick = {
+                    // Abre la app de mapas del móvil con indicaciones hasta el punto de salida
+                    val uri = Uri.parse("geo:0,0?q=${start.lat},${start.lon}(" + Uri.encode("Inicio: ${f.name}") + ")")
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+                }) { Text("Cómo llegar al inicio", color = Color.White) }
+            }
+        } else if (off) {
+            Text("⚠️ Te has salido de la ruta (${Fmt.km(rec.offRouteM)})", color = Color.White, fontWeight = FontWeight.Bold)
         } else {
             Text("🧭 ${f.name}", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
         }

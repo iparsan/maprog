@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -167,23 +169,21 @@ fun TrailDetailScreen(
         val mine = t.authorId != null && t.authorId == Social.currentUserId()
         val act = Activity.of(t.activity)
 
-        LazyColumn(Modifier.fillMaxSize().padding(pad)) {
-            // ---- Mapa ----
-            item {
-                Box(Modifier.fillMaxWidth().height(280.dp)) {
-                    OsmMap(
-                        modifier = Modifier.fillMaxSize(),
-                        layer = layer,
-                        lines = listOf(trackLine(t.points)),
-                        pins = startEndPins(t.points) + waypointPins(t.waypoints),
-                        fitTo = t.points,
-                    )
-                    TextButton(
-                        onClick = { MapPrefs.next(ctx) },
-                        modifier = Modifier.align(Alignment.TopEnd),
-                    ) { Text(layer.short) }
-                }
-            }
+        Column(Modifier.fillMaxSize().padding(pad)) {
+        // ---- Mapa (fijo arriba, recortado a su recuadro) ----
+        Box(Modifier.fillMaxWidth().height(300.dp).clipToBounds()) {
+            OsmMap(
+                modifier = Modifier.fillMaxSize(),
+                layer = layer,
+                lines = listOf(trackLine(t.points)),
+                pins = startEndPins(t.points) + waypointPins(t.waypoints),
+                fitTo = t.points,
+            )
+            com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.TopEnd).padding(8.dp))
+        }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface),
+        ) {
             // ---- Cabecera ----
             item {
                 Column(Modifier.padding(14.dp)) {
@@ -261,9 +261,10 @@ fun TrailDetailScreen(
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                             ) {
-                                Icon(if (savedLocalId != null) Icons.Filled.DownloadDone else Icons.Filled.Download, null)
-                                Spacer(Modifier.width(4.dp)); Text(if (savedLocalId != null) "Guardada" else "Guardar")
+                                Icon(if (savedLocalId != null) Icons.Filled.DownloadDone else Icons.Filled.Download, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp)); Text(if (savedLocalId != null) "Guardada" else "Guardar", maxLines = 1, softWrap = false)
                             }
                         }
                         OutlinedButton(
@@ -274,7 +275,8 @@ fun TrailDetailScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                        ) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null); Spacer(Modifier.width(4.dp)); Text("A una lista") }
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                        ) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Lista", maxLines = 1, softWrap = false) }
                         if (t.remoteId != null) {
                             OutlinedButton(
                                 onClick = {
@@ -416,6 +418,7 @@ fun TrailDetailScreen(
                 item { Spacer(Modifier.height(24.dp)) }
             }
         }
+        } // Column (mapa + lista)
 
         if (showLists) {
             savedLocalId?.let { lid -> ListPickerDialog(lid) { showLists = false } }

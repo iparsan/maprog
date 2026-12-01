@@ -4,6 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -192,7 +199,8 @@ private fun OsmdroidMap(
     }
 
     AndroidView(
-        modifier = modifier,
+        // clipToBounds: el mapa no se dibuja fuera de su recuadro (antes tapaba el texto de la ficha)
+        modifier = modifier.clipToBounds(),
         factory = {
             onMapReady?.invoke(map)
             if (onMapMoved != null) {
@@ -282,4 +290,38 @@ fun startEndPins(points: List<TrackPt>): List<MapPin> {
     val s = points.first()
     val e = points.last()
     return listOf(MapPin(s.lat, s.lon, "Salida", "🟢"), MapPin(e.lat, e.lon, "Llegada", "🏁"))
+}
+
+/**
+ * Botón de capas: abre un menú para elegir el mapa (OpenStreetMap, topográfico o los de Google).
+ * La elección se recuerda para todas las pantallas.
+ */
+@androidx.compose.runtime.Composable
+fun LayerPicker(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var open by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box(modifier) {
+        androidx.compose.material3.SmallFloatingActionButton(onClick = { open = true }) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.Layers,
+                "Elegir mapa (ahora: ${MapPrefs.layer.label})",
+            )
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            androidx.compose.material3.Text(
+                "Tipo de mapa",
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+            )
+            MapLayer.available(ctx).forEach { l ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text(l.short + "  ·  " + l.label) },
+                    trailingIcon = if (l == MapPrefs.layer) {
+                        { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null) }
+                    } else null,
+                    onClick = { MapPrefs.set(l); open = false },
+                )
+            }
+        }
+    }
 }
