@@ -35,6 +35,11 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.2.1**
+- **Wikiloc:** Maprog recoge el archivo en la misma y única petición de descarga (Wikiloc solo lo entrega una vez; antes la segunda petición daba «403») y abre la ruta directamente.
+- **Ficha de la ruta:** el mapa queda fijo arriba y ya no tapa el texto; botón de capas con menú para elegir OpenStreetMap, topográfico o Google (normal, satélite, relieve), también en Grabar y Explora.
+- **Seguir una ruta lejos del inicio:** en vez de «te has salido de la ruta» indica a cuánto está el inicio y ofrece «Cómo llegar al inicio».
+
 **Novedades de la versión 1.2.0**
 - **Senderos homologados de toda España** (GR, PR y SL) en el buscador de Explora, marcados con 🪧. Se importan de OpenStreetMap con una función de Supabase (`supabase/functions/importar-senderos`) que trabaja por provincias y se actualiza cada semana. Las altitudes salen del modelo digital del terreno Copernicus vía Open-Meteo. La dificultad y el tiempo son estimaciones (método tipo MIDE); comprueba siempre la señalización y la información oficial del sendero.
 - **Filtros como los de Wikiloc:** cerca de un pueblo o ciudad (con radio en km), tipo de ruta (GR, PR, SL, homologadas o de usuarios), comunidad autónoma y provincia, rango de distancia, desnivel máximo, duración máxima, dificultad, circular y autores que sigo. Nuevos órdenes: más cortas, más largas y más fáciles. El texto busca también por referencia (p. ej. «GR 7»), pueblo y provincia.
