@@ -195,6 +195,7 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
     val scope = rememberCoroutineScope()
     var progress by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
     val state = remember { BrowserState() }
 
     val web = remember {
@@ -241,12 +242,8 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 handleBytes(bytes)
             } catch (e: Exception) {
                 importing = false
-                Toast.makeText(
-                    ctx,
-                    "Wikiloc no ha entregado el archivo (${e.message}; paso: ${state.lastStep}). " +
-                        "Si acabas de descargar esta misma ruta, Wikiloc no la repite: espera unos minutos o vuelve a la ruta y pulsa Descargar otra vez.",
-                    Toast.LENGTH_LONG,
-                ).show()
+                errorText = "Wikiloc no ha entregado el archivo a Maprog (${e.message}).\n\nPaso: ${state.lastStep}.\n\n" +
+                    "Puedes descargarla en Chrome: al abrir el archivo descargado, elige Maprog y se importará igual."
             }
         }
     }
@@ -281,7 +278,7 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 web.post {
                     importing = false
                     if (pending != null) nativeDownload(pending, web.settings.userAgentString, web.url)
-                    else Toast.makeText(ctx, "No se pudo descargar: $message", Toast.LENGTH_LONG).show()
+                    else errorText = "No se pudo descargar: $message\n\nPaso: ${state.lastStep}."
                 }
             }
         }, "MaprogBridge")
@@ -298,24 +295,25 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
              */
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val req = request ?: return null
-                if (!req.method.equals("GET", true)) return null
+                if (state.done || !req.method.equals("GET", true)) return null
                 val u = req.url.toString()
                 if (!u.startsWith("http")) return null
                 if (EstaticoRegex.containsMatchIn(u.substringBefore('?'))) return null
-                if (PosibleArchivo.containsMatchIn(u)) state.armed = true
+                // Solo navegaciones (páginas y descargas) o direcciones con pinta de archivo; nunca peticiones internas de la web
                 val accept = req.requestHeaders["Accept"] ?: req.requestHeaders["accept"] ?: ""
                 val navegacion = req.isForMainFrame || accept.contains("text/html")
-                if (!navegacion && !state.armed) return null
-                state.lastStep = "petición propia"
+                if (!navegacion && !PosibleArchivo.containsMatchIn(u)) return null
+                state.lastStep = "petición de ${req.url.host}"
                 val r = fetchOnce(u, req.requestHeaders)
-                if (r == null) { state.lastStep = "petición propia falló"; return null }
-                if (!r.isFile) return null // página normal: la carga el navegador como siempre
-                state.lastStep = "archivo recibido"
-                web.post { handleBytes(r.bytes) }
-                return WebResourceResponse(
-                    "text/html", "utf-8",
-                    ByteArrayInputStream(PAGINA_IMPORTANDO.toByteArray(Charsets.UTF_8)),
-                )
+                if (r == null) { state.lastStep = "sin conexión con ${req.url.host}"; return null }
+                if (r.isFile) {
+                    state.lastStep = "archivo recibido"
+                    web.post { handleBytes(r.bytes) }
+                    return htmlResponse(PAGINA_IMPORTANDO)
+                }
+                // IMPORTANTE: lo que Maprog ya ha pedido se le entrega tal cual al navegador.
+                // Si el navegador lo volviera a pedir, Wikiloc (que usa enlaces de un solo uso) respondería «403».
+                return r.toWebResponse(u, navegacion)
             }
         }
 
@@ -358,6 +356,23 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
         if (progress in 1..99) LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
         Box(Modifier.fillMaxSize()) {
             AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
+            errorText?.let { msg ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { errorText = null },
+                    title = { Text("No se pudo importar") },
+                    text = { Text(msg) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            errorText = null
+                            // Plan B: la misma ruta en el navegador del móvil; el GPX descargado se abre con Maprog
+                            runCatching {
+                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(WikilocLinks.startUrl(url))))
+                            }
+                        }) { Text("Abrir en Chrome") }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { errorText = null }) { Text("Cerrar") } },
+                )
+            }
             if (importing) {
                 Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.large, tonalElevation = 6.dp, shadowElevation = 6.dp) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -425,13 +440,20 @@ private const val CAPTURE_SCRIPT = """
     if (metodo === 'GET') fd.forEach(function (v, k) { url.searchParams.append(k, v); }); else opciones.body = fd;
     MaprogBridge.started();
     fetch(url.toString(), opciones)
-      .then(entregar)
-      .then(function (b) {
-        if (b) { leer(b); return; }
-        // La respuesta es una página (p. ej. pedir iniciar sesión): se envía el formulario normal
-        MaprogBridge.notAFile();
-        f.__maprogPass = true;
-        if (submitter && f.requestSubmit) f.requestSubmit(submitter); else envioOriginal.call(f);
+      .then(function (resp) {
+        var ct = resp.headers.get('content-type') || '';
+        var cd = resp.headers.get('content-disposition') || '';
+        if (/text\/html/i.test(ct) && !/attachment/i.test(cd)) {
+          // Es una página (p. ej. iniciar sesión): se muestra esa misma respuesta, sin volver a enviar el formulario
+          return resp.text().then(function (html) {
+            MaprogBridge.notAFile();
+            var base = '<base href="' + resp.url.replace(/"/g, '&quot;') + '">';
+            html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + base; }) : base + html;
+            document.open(); document.write(html); document.close();
+          });
+        }
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.blob().then(leer);
       })
       .catch(function (err) { MaprogBridge.fail(String(err)); });
     return true;
@@ -454,47 +476,83 @@ private const val PAGINA_IMPORTANDO = """<!doctype html><html><head><meta name="
 <style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;color:#1b5e20;text-align:center}</style>
 </head><body><div><div style="font-size:48px">✓</div><p>Ruta recibida.<br>Abriéndola en Maprog…</p></div></body></html>"""
 
-private class Respuesta(val isFile: Boolean, val bytes: ByteArray)
+private class Respuesta(
+    val isFile: Boolean,
+    val bytes: ByteArray,
+    val code: Int = 200,
+    val reason: String = "OK",
+    val contentType: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val finalUrl: String = "",
+) {
+    /** Respuesta para el navegador integrado, idéntica a la del servidor (sin repetir la petición). */
+    fun toWebResponse(pedida: String, navegacion: Boolean): WebResourceResponse {
+        // Si hubo redirección a otra página, el navegador va allí (la página de destino sí se puede pedir de nuevo)
+        if (navegacion && finalUrl.isNotEmpty() && finalUrl != pedida && contentType.contains("html")) {
+            val destino = org.json.JSONObject.quote(finalUrl)
+            return htmlResponse("<!doctype html><script>location.replace($destino)</script>")
+        }
+        val mime = contentType.substringBefore(';').trim().ifEmpty { "application/octet-stream" }
+        val charset = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE).find(contentType)?.groupValues?.get(1)?.trim('"', ' ')
+        val estado = if (code in 300..399 || code < 100) 200 else code
+        return WebResourceResponse(mime, charset, estado, reason.ifBlank { "OK" }, headers, ByteArrayInputStream(bytes))
+    }
+}
+
+private fun htmlResponse(html: String) =
+    WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
+
+/** Cabeceras que no se pasan al navegador: la conexión ya ha descomprimido el contenido y las cookies se guardan aparte. */
+private val CabecerasQuitadas = setOf("content-encoding", "content-length", "transfer-encoding", "set-cookie", "connection")
 
 /**
- * Hace la petición con la sesión del navegador integrado (cookies y cabeceras de la propia página)
- * y guarda las cookies nuevas. Devuelve null si falla (y entonces el navegador la hace por su cuenta).
+ * Hace la petición con la sesión del navegador integrado (cookies y cabeceras de la propia página),
+ * sigue las redirecciones guardando las cookies de cada paso y devuelve la respuesta completa.
+ * Devuelve null solo si no hay conexión (y entonces el navegador la hace por su cuenta).
  */
 private fun fetchOnce(url: String, headers: Map<String, String>): Respuesta? = runCatching {
     val cm = CookieManager.getInstance()
-    val conn = URL(url).openConnection() as HttpURLConnection
-    conn.instanceFollowRedirects = true
-    conn.connectTimeout = 20_000
-    conn.readTimeout = 30_000
-    // Se copian las cabeceras del navegador (salvo cookies y compresión, que gestiona la conexión)
-    headers.forEach { (k, v) ->
-        if (!k.equals("Cookie", true) && !k.equals("Accept-Encoding", true) && !k.equals("Range", true)) conn.setRequestProperty(k, v)
-    }
-    cm.getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
-    try {
-        val code = conn.responseCode
-        conn.headerFields.filterKeys { it != null && it.equals("Set-Cookie", true) }.values.flatten()
-            .forEach { cm.setCookie(conn.url.toString(), it) }
-        cm.flush()
-        val ct = conn.contentType.orEmpty().lowercase()
-        val cd = conn.getHeaderField("Content-Disposition").orEmpty().lowercase()
-        val esArchivo = code in 200..299 && (
-            cd.contains("attachment") || cd.contains(".gpx") || cd.contains(".zip") ||
-                ct.contains("gpx") || ct.contains("zip") || ct.contains("octet-stream") ||
-                ct.contains("application/xml") || ct.contains("text/xml")
-            )
-        if (!esArchivo) {
-            // Algunos servidores mandan el GPX con un tipo raro: se mira el principio del contenido
-            if (code !in 200..299 || ct.contains("text/html")) return@runCatching Respuesta(false, ByteArray(0))
-            val bytes = conn.inputStream.use { it.readBytes() }
-            val inicio = String(bytes, 0, minOf(bytes.size, 400), Charsets.UTF_8)
-            val pareceArchivo = inicio.contains("<gpx", true) || (bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte())
-            return@runCatching Respuesta(pareceArchivo, bytes)
+    var actual = url
+    repeat(8) {
+        val conn = URL(actual).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = false
+        conn.connectTimeout = 20_000
+        conn.readTimeout = 60_000 // Wikiloc tarda unos segundos en preparar el archivo
+        // Se copian las cabeceras del navegador (salvo cookies y compresión, que gestiona la conexión)
+        headers.forEach { (k, v) ->
+            if (!k.equals("Cookie", true) && !k.equals("Accept-Encoding", true) && !k.equals("Range", true)) conn.setRequestProperty(k, v)
         }
-        Respuesta(true, conn.inputStream.use { it.readBytes() })
-    } finally {
-        conn.disconnect()
+        cm.getCookie(actual)?.let { conn.setRequestProperty("Cookie", it) }
+        try {
+            val code = conn.responseCode
+            conn.headerFields.filterKeys { it != null && it.equals("Set-Cookie", true) }.values.flatten()
+                .forEach { cm.setCookie(actual, it) }
+            cm.flush()
+            val location = conn.getHeaderField("Location")
+            if (code in 300..399 && location != null) {
+                actual = URL(URL(actual), location).toString()
+                return@repeat
+            }
+            val ct = conn.contentType.orEmpty()
+            val ctl = ct.lowercase()
+            val cd = conn.getHeaderField("Content-Disposition").orEmpty().lowercase()
+            val body = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
+            val inicio = String(body, 0, minOf(body.size, 400), Charsets.UTF_8)
+            val esArchivo = code in 200..299 && (
+                cd.contains("attachment") || cd.contains(".gpx") || cd.contains(".zip") ||
+                    ctl.contains("gpx") || ctl.contains("zip") || ctl.contains("octet-stream") ||
+                    (!ctl.contains("html") && (inicio.contains("<gpx", true) ||
+                        (body.size > 2 && body[0] == 'P'.code.toByte() && body[1] == 'K'.code.toByte())))
+                )
+            val hs = conn.headerFields.filterKeys { it != null && it.lowercase() !in CabecerasQuitadas }
+                .mapValues { it.value.joinToString(", ") }
+                .mapKeys { it.key!! }
+            return@runCatching Respuesta(esArchivo, body, code, conn.responseMessage ?: "OK", ct, hs, actual)
+        } finally {
+            conn.disconnect()
+        }
     }
+    null
 }.getOrNull()
 
 /** Descarga el archivo con la misma sesión (cookies) del navegador integrado. */

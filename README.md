@@ -35,6 +35,9 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.2.3**
+- **Wikiloc, arreglo definitivo de la descarga:** Wikiloc usa enlaces de un solo uso en varios pasos de la descarga. Maprog ya no hace que el navegador repita ninguna petición: lo que Maprog pide se lo entrega tal cual al navegador (con sus redirecciones y cookies), y si es el archivo lo importa. Si aun así fallara, sale una ventana con el error completo y el botón «Abrir en Chrome».
+
 **Novedades de la versión 1.2.2**
 - **Wikiloc:** Maprog recuerda las rutas de Wikiloc que ya has importado; si vuelves a abrir o compartir una, la abre directamente desde el móvil (Wikiloc no vuelve a entregar el archivo de una ruta recién descargada). Captura del archivo más amplia y avisos que indican en qué paso falló.
 
