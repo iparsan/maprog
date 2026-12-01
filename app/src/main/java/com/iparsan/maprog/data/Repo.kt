@@ -40,6 +40,19 @@ data class TrailFull(
     val comments: Int = 0,
     val trailRank: Int = 0,
     val coverUrl: String? = null,
+    /** Datos de los senderos homologados (null en las rutas de usuarios) */
+    val official: OfficialInfo? = null,
+)
+
+data class OfficialInfo(
+    val trailType: String?,
+    val ref: String?,
+    val town: String?,
+    val province: String?,
+    val community: String?,
+    val operator: String?,
+    val sourceUrl: String?,
+    val attribution: String?,
 )
 
 fun PointEntity.toPt() = TrackPt(lat, lon, ele, time)
@@ -74,6 +87,7 @@ class Repo(private val ctx: Context) {
         createdAt?.let { parseIso(it) } ?: 0L,
         distanceM, elevGainM, elevLossM, maxEleM, minEleM, movingTimeS, totalTimeS, circular, true,
         points, wps, clapsCount, commentsCount, trailRank, coverUrl,
+        official = if (official) OfficialInfo(trailType, ref, town, province, community, operator, sourceUrl, attribution) else null,
     )
 
     private fun parseIso(s: String): Long = try {
@@ -104,7 +118,7 @@ class Repo(private val ctx: Context) {
             createdAt = System.currentTimeMillis(),
             distanceM = full.distanceM, elevGainM = full.elevGainM, elevLossM = full.elevLossM,
             maxEleM = full.maxEleM, minEleM = full.minEleM, movingTimeS = full.movingTimeS, totalTimeS = full.totalTimeS,
-            circular = full.circular, saved = full.authorId != Social.currentUserId(),
+            circular = full.circular, saved = full.official != null || full.authorId != Social.currentUserId(),
             remoteId = full.remoteId, authorName = full.authorName,
         )
         trails.insertFull(entity, full.points.map { PointEntity(trailId = 0, seq = 0, lat = it.lat, lon = it.lon, ele = it.ele, time = it.time) },

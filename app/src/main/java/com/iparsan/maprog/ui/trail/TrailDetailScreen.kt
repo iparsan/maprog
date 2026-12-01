@@ -196,7 +196,29 @@ fun TrailDetailScreen(
                         if (t.circular) Text("🔁 Circular", style = MaterialTheme.typography.labelMedium)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(
+                    val of = t.official
+                    if (of != null) {
+                        // Sendero homologado: tipo, referencia, lugar y procedencia de los datos
+                        val tipo = when (of.trailType) {
+                            "GR" -> "Sendero de Gran Recorrido"
+                            "PR" -> "Sendero de Pequeño Recorrido"
+                            "SL" -> "Sendero Local"
+                            else -> "Sendero homologado"
+                        }
+                        Text("🪧 " + listOfNotNull(of.ref, tipo).joinToString(" · "), fontWeight = FontWeight.Bold)
+                        val lugar = listOfNotNull(of.town, of.province, of.community).distinct().joinToString(", ")
+                        if (lugar.isNotBlank()) Text("📍 $lugar", style = MaterialTheme.typography.bodySmall)
+                        of.operator?.let { Text("Gestiona: $it", style = MaterialTheme.typography.bodySmall) }
+                        Text(
+                            of.attribution ?: "© colaboradores de OpenStreetMap",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        of.sourceUrl?.let { url ->
+                            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                            TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) { Text("Ver origen de los datos") }
+                        }
+                    } else Row(
                         Modifier.fillMaxWidth().clickable(enabled = t.authorId != null && !mine) { t.authorId?.let(onOpenUser) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

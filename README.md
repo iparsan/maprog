@@ -35,6 +35,13 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.2.0**
+- **Senderos homologados de toda España** (GR, PR y SL) en el buscador de Explora, marcados con 🪧. Se importan de OpenStreetMap con una función de Supabase (`supabase/functions/importar-senderos`) que trabaja por provincias y se actualiza cada semana. Las altitudes salen del modelo digital del terreno Copernicus vía Open-Meteo. La dificultad y el tiempo son estimaciones (método tipo MIDE); comprueba siempre la señalización y la información oficial del sendero.
+- **Filtros como los de Wikiloc:** cerca de un pueblo o ciudad (con radio en km), tipo de ruta (GR, PR, SL, homologadas o de usuarios), comunidad autónoma y provincia, rango de distancia, desnivel máximo, duración máxima, dificultad, circular y autores que sigo. Nuevos órdenes: más cortas, más largas y más fáciles. El texto busca también por referencia (p. ej. «GR 7»), pueblo y provincia.
+- **Wikiloc arreglado:** la descarga ya no da «error 403» (se descarga dentro de la misma sesión del navegador de la app) y los enlaces compartidos desde la app de Wikiloc (también los cortos `loc.wiki`) abren directamente la página de descarga.
+
+**Créditos de los datos:** senderos © colaboradores de OpenStreetMap, con licencia ODbL (openstreetmap.org/copyright). Altitudes: Copernicus DEM GLO-90 (© DLR e.V. / Airbus, Unión Europea) servido por Open-Meteo con licencia CC BY 4.0. Maprog no usa logotipos ni marcas de las federaciones.
+
 **Novedades de la versión 1.1.0**
 - Mapas de Google (normal, satélite y relieve) como capas opcionales del botón de capas.
 - **Importar desde Wikiloc:** en Perfil (icono de enlace) o con «Compartir → Maprog» desde Wikiloc. Se abre la página oficial de la ruta; el usuario inicia sesión con su cuenta de Wikiloc y pulsa «Descargar → GPX», y Maprog importa ese archivo. No se extraen datos de Wikiloc de forma automática.

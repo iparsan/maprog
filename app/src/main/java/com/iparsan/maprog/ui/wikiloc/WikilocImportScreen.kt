@@ -55,18 +55,35 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipInputStream
 
-/** Utilidades para reconocer enlaces de Wikiloc. */
+/** Utilidades para reconocer enlaces de Wikiloc (también los cortos que comparte la app). */
 object WikilocLinks {
-    private val urlRegex = Regex("""https?://[^\s"'<>]+""")
+    private val urlRegex = Regex("""(https?://)?[\w.-]*(wikiloc\.com|loc\.wiki|wikiloc\.app\.link)/[^\s"'<>]*""", RegexOption.IGNORE_CASE)
+
+    private fun withScheme(url: String) = if (url.startsWith("http", ignoreCase = true)) url else "https://$url"
 
     fun isWikiloc(url: String): Boolean = runCatching {
-        val host = Uri.parse(url).host?.lowercase() ?: return false
-        host == "wikiloc.com" || host.endsWith(".wikiloc.com") || host == "wikiloc.app.link" || host.endsWith(".wikiloc.app.link")
+        val host = Uri.parse(withScheme(url.trim())).host?.lowercase() ?: return false
+        host == "wikiloc.com" || host.endsWith(".wikiloc.com") || host == "loc.wiki" || host.endsWith(".loc.wiki") ||
+            host == "wikiloc.app.link" || host.endsWith(".app.link")
     }.getOrDefault(false)
 
     /** Saca el primer enlace de Wikiloc de un texto compartido (p. ej. «Mira esta ruta: https://…»). */
     fun extract(text: String?): String? =
-        text?.let { t -> urlRegex.findAll(t).map { it.value.trimEnd('.', ',', ')', ';') }.firstOrNull { isWikiloc(it) } }
+        text?.let { t -> urlRegex.findAll(t).map { withScheme(it.value.trimEnd('.', ',', ')', ';')) }.firstOrNull { isWikiloc(it) } }
+
+    /** Número de la ruta: …/nombre-de-la-ruta-12345678, loc.wiki/t/12345678 o download.do?id=12345678 */
+    fun trailId(url: String): String? {
+        val u = runCatching { Uri.parse(withScheme(url)) }.getOrNull() ?: return null
+        u.getQueryParameter("id")?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.let { return it }
+        val path = u.path ?: return null
+        Regex("""/t/(\d+)""").find(path)?.let { return it.groupValues[1] }
+        Regex("""-(\d{4,})/?$""").find(path)?.let { return it.groupValues[1] }
+        return null
+    }
+
+    /** Si conocemos el número, vamos directos a la pestaña «Archivo» de la página oficial de descarga. */
+    fun startUrl(url: String): String =
+        trailId(url)?.let { "https://es.wikiloc.com/wikiloc/download.do?id=$it&event=file" } ?: withScheme(url)
 }
 
 /**
@@ -173,58 +190,81 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
         }
     }
 
+    fun nativeDownload(dlUrl: String, userAgent: String?, referer: String?) {
+        scope.launch {
+            importing = true
+            try {
+                val bytes = download(dlUrl, userAgent, referer)
+                importing = false
+                handleBytes(bytes)
+            } catch (e: Exception) {
+                importing = false
+                Toast.makeText(
+                    ctx,
+                    "Wikiloc no ha entregado el archivo (${e.message}). Comprueba que has iniciado sesión en Wikiloc y vuelve a pulsar Descargar.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
+
     DisposableEffect(web) {
-        // Puente solo para descargas «blob:» que Wikiloc genere en la propia página tras pulsar Descargar
+        // Puente con la página: Wikiloc entrega el archivo dentro de su propia sesión y Maprog lo recoge aquí
         web.addJavascriptInterface(object {
             @JavascriptInterface
+            fun started() { state.awaitingData = true; web.post { importing = true } }
+
+            @JavascriptInterface
             fun deliver(base64: String) {
-                if (!state.awaitingBlob) return
-                state.awaitingBlob = false
-                val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull() ?: return
-                web.post { handleBytes(bytes) }
+                if (!state.awaitingData) return
+                state.awaitingData = false
+                state.pendingUrl = null
+                val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull()
+                web.post {
+                    importing = false
+                    if (bytes != null) handleBytes(bytes)
+                }
             }
+
+            @JavascriptInterface
+            fun notAFile() { state.awaitingData = false; web.post { importing = false } }
 
             @JavascriptInterface
             fun fail(message: String) {
-                state.awaitingBlob = false
-                web.post { Toast.makeText(ctx, "No se pudo leer la descarga: $message", Toast.LENGTH_LONG).show() }
+                state.awaitingData = false
+                val pending = state.pendingUrl
+                state.pendingUrl = null
+                web.post {
+                    importing = false
+                    if (pending != null) nativeDownload(pending, web.settings.userAgentString, web.url)
+                    else Toast.makeText(ctx, "No se pudo descargar: $message", Toast.LENGTH_LONG).show()
+                }
             }
         }, "MaprogBridge")
 
-        web.setDownloadListener { dlUrl, userAgent, _, _, _ ->
-            when {
-                dlUrl.startsWith("blob:") -> {
-                    state.awaitingBlob = true
-                    web.evaluateJavascript(
-                        "fetch('" + dlUrl.replace("'", "\\'") + "').then(r=>r.blob()).then(b=>{const f=new FileReader();" +
-                            "f.onload=()=>MaprogBridge.deliver(String(f.result).split(',')[1]||'');f.readAsDataURL(b);})" +
-                            ".catch(e=>MaprogBridge.fail(String(e)));",
-                        null,
-                    )
-                }
-                dlUrl.startsWith("data:") -> {
-                    val b64 = dlUrl.substringAfter("base64,", "")
-                    val bytes = if (b64.isNotEmpty()) runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
-                    else Uri.decode(dlUrl.substringAfter(",")).toByteArray()
-                    if (bytes != null) handleBytes(bytes)
-                }
-                else -> {
-                    val referer = web.url
-                    scope.launch {
-                        importing = true
-                        try {
-                            val bytes = download(dlUrl, userAgent, referer)
-                            importing = false
-                            handleBytes(bytes)
-                        } catch (e: Exception) {
-                            importing = false
-                            Toast.makeText(ctx, "No se pudo descargar: ${e.message}", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                view?.evaluateJavascript(CAPTURE_SCRIPT, null)
             }
         }
-        web.loadUrl(url)
+
+        web.setDownloadListener { dlUrl, _, _, _, _ ->
+            if (dlUrl.startsWith("data:")) {
+                val b64 = dlUrl.substringAfter("base64,", "")
+                val bytes = if (b64.isNotEmpty()) runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
+                else Uri.decode(dlUrl.substringAfter(",")).toByteArray()
+                if (bytes != null) handleBytes(bytes)
+            } else {
+                // Se descarga desde la propia página (misma sesión que el usuario); si no se puede, se intenta desde la app
+                state.pendingUrl = if (dlUrl.startsWith("blob:")) null else dlUrl
+                state.awaitingData = true
+                importing = true
+                web.evaluateJavascript(CAPTURE_SCRIPT, null)
+                web.evaluateJavascript("window.__maprogFetch(" + org.json.JSONObject.quote(dlUrl) + ");", null)
+            }
+        }
+        web.loadUrl(WikilocLinks.startUrl(url))
         onDispose {
             web.stopLoading()
             web.removeJavascriptInterface("MaprogBridge")
@@ -259,8 +299,66 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
 }
 
 private class BrowserState {
-    @Volatile var awaitingBlob = false
+    @Volatile var awaitingData = false
+    @Volatile var pendingUrl: String? = null
 }
+
+/**
+ * Se inyecta en cada página. No hace nada por sí solo: solo actúa cuando el usuario pulsa
+ * el botón de descarga de Wikiloc, y recoge el archivo que la página le entrega.
+ */
+private const val CAPTURE_SCRIPT = """
+(function () {
+  if (window.__maprogHook) return;
+  window.__maprogHook = true;
+  function entregar(resp) {
+    var ct = resp.headers.get('content-type') || '';
+    var cd = resp.headers.get('content-disposition') || '';
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    if (/text\/html/i.test(ct) && !/attachment/i.test(cd)) return null;
+    return resp.blob();
+  }
+  function leer(b) {
+    var fr = new FileReader();
+    fr.onload = function () { MaprogBridge.deliver(String(fr.result).split(',')[1] || ''); };
+    fr.readAsDataURL(b);
+  }
+  window.__maprogFetch = function (url) {
+    fetch(url, { credentials: 'include' })
+      .then(entregar)
+      .then(function (b) { if (b) leer(b); else MaprogBridge.fail('no es un archivo'); })
+      .catch(function (e) { MaprogBridge.fail(String(e)); });
+  };
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || f.__maprogPass) return;
+    var act = f.getAttribute('action') || location.href;
+    if (!/download/i.test(act + ' ' + location.href)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var fd;
+    try { fd = new FormData(f, e.submitter); } catch (x) {
+      fd = new FormData(f);
+      if (e.submitter && e.submitter.name) fd.append(e.submitter.name, e.submitter.value);
+    }
+    var metodo = (f.getAttribute('method') || 'GET').toUpperCase();
+    var url = new URL(act, location.href);
+    var opciones = { method: metodo, credentials: 'include' };
+    if (metodo === 'GET') fd.forEach(function (v, k) { url.searchParams.append(k, v); }); else opciones.body = fd;
+    MaprogBridge.started();
+    fetch(url.toString(), opciones)
+      .then(entregar)
+      .then(function (b) {
+        if (b) { leer(b); return; }
+        // La respuesta es una página (p. ej. pedir iniciar sesión): se envía el formulario normal
+        MaprogBridge.notAFile();
+        f.__maprogPass = true;
+        if (e.submitter && f.requestSubmit) f.requestSubmit(e.submitter); else f.submit();
+      })
+      .catch(function (err) { MaprogBridge.fail(String(err)); });
+  }, true);
+})();
+"""
 
 /** Descarga el archivo con la misma sesión (cookies) del navegador integrado. */
 private suspend fun download(url: String, userAgent: String?, referer: String?): ByteArray = withContext(Dispatchers.IO) {

@@ -1,5 +1,6 @@
 package com.iparsan.maprog.ui.explore
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -34,6 +37,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -59,11 +63,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.iparsan.maprog.MaprogApp
+import com.iparsan.maprog.remote.Place
 import com.iparsan.maprog.remote.Profile
 import com.iparsan.maprog.remote.RemoteTrail
 import com.iparsan.maprog.remote.SearchQuery
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.remote.Sort
+import com.iparsan.maprog.remote.Spain
 import com.iparsan.maprog.ui.components.Avatar
 import com.iparsan.maprog.ui.components.MapPrefs
 import com.iparsan.maprog.ui.components.MapPin
@@ -168,7 +174,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
                     modifier = Modifier.fillMaxSize(),
                     layer = MapPrefs.layer,
                     pins = results.map { r ->
-                        MapPin(r.startLat, r.startLon, r.name, Activity.of(r.activity).emoji) { selected = r }
+                        MapPin(r.startLat, r.startLon, r.name, if (r.official) "🪧" else Activity.of(r.activity).emoji) { selected = r }
                     },
                     onMapMoved = { box ->
                         if (searchOnMove) {
@@ -198,7 +204,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
                 ) { Text(MapPrefs.layer.short.take(2)) }
                 selected?.let { r ->
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
-                        TrailCard(r.name, r.activity, r.distanceM, r.elevGainM, r.difficulty, r.username, r.trailRank, r.clapsCount, r.coverUrl) { onOpenRemote(r.id) }
+                        TrailCard(r.name, r.activity, r.distanceM, r.elevGainM, r.difficulty, authorLabel(r), r.trailRank, r.clapsCount, r.coverUrl) { onOpenRemote(r.id) }
                     }
                 }
             }
@@ -236,7 +242,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
                         }
                     }
                     items(results, key = { it.id }) { r ->
-                        TrailCard(r.name, r.activity, r.distanceM, r.elevGainM, r.difficulty, r.username, r.trailRank, r.clapsCount, r.coverUrl) { onOpenRemote(r.id) }
+                        TrailCard(r.name, r.activity, r.distanceM, r.elevGainM, r.difficulty, authorLabel(r), r.trailRank, r.clapsCount, r.coverUrl) { onOpenRemote(r.id) }
                     }
                     item { Spacer(Modifier.height(16.dp)) }
                 }
@@ -251,22 +257,113 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
     }
 }
 
+/** Texto bajo el nombre de la ruta: el autor, o para los senderos oficiales "🪧 GR 7 · Pueblo, Provincia". */
+private fun authorLabel(r: RemoteTrail): String? {
+    if (!r.official) return r.username
+    val lugar = listOfNotNull(r.town, r.province).distinct().joinToString(", ")
+    return listOfNotNull(r.ref?.let { "🪧 $it" } ?: "🪧 Sendero ${r.trailType ?: ""}".trim(), lugar.ifBlank { null }).joinToString(" · ")
+}
+
 private fun activeFilters(q: SearchQuery): String {
-    val n = listOfNotNull(q.activity, q.maxDistanceKm, q.maxDifficulty, if (q.onlyCircular) 1 else null, if (q.followedOnly) 1 else null).size
+    val n = listOfNotNull(
+        q.activity, q.minDistanceKm, q.maxDistanceKm, q.maxDifficulty, q.maxElevGainM, q.maxHours,
+        if (q.onlyCircular) 1 else null, if (q.followedOnly) 1 else null,
+        q.trailType, q.community, q.province, q.near,
+    ).size
     return if (n > 0) " ($n)" else ""
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
+    val scope = rememberCoroutineScope()
     var activity by remember { mutableStateOf(initial.activity) }
-    var maxKm by remember { mutableStateOf((initial.maxDistanceKm ?: 0).toFloat()) }
+    var trailType by remember { mutableStateOf(initial.trailType) }
+    // Distancia en km: 0 = sin mínimo, 100 = sin máximo
+    var distRange by remember { mutableStateOf((initial.minDistanceKm ?: 0).toFloat()..(initial.maxDistanceKm ?: 100).toFloat()) }
     var maxDiff by remember { mutableStateOf((initial.maxDifficulty ?: 0).toFloat()) }
+    var maxGain by remember { mutableStateOf((initial.maxElevGainM ?: 0).toFloat()) }
+    var maxHours by remember { mutableStateOf((initial.maxHours ?: 0).toFloat()) }
     var circular by remember { mutableStateOf(initial.onlyCircular) }
     var followed by remember { mutableStateOf(initial.followedOnly) }
+    var community by remember { mutableStateOf(initial.community) }
+    var province by remember { mutableStateOf(initial.province) }
+    var near by remember { mutableStateOf(initial.near) }
+    var radius by remember { mutableStateOf(initial.radiusKm.toFloat()) }
+    var placeText by remember { mutableStateOf("") }
+    var placeResults by remember { mutableStateOf<List<Place>>(emptyList()) }
+    var communityMenu by remember { mutableStateOf(false) }
+    var provinceMenu by remember { mutableStateOf(false) }
 
-    Column(Modifier.padding(16.dp)) {
+    LaunchedEffect(placeText) {
+        delay(350)
+        placeResults = try { Social.places(placeText) } catch (_: Exception) { emptyList() }
+    }
+
+    Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Filtros", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+        // ---- Cerca de (pueblo o ciudad) ----
+        Spacer(Modifier.height(12.dp))
+        Text("Cerca de", fontWeight = FontWeight.Bold)
+        if (near != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("📍 ${near!!.name}" + (near!!.province?.let { " ($it)" } ?: ""), Modifier.weight(1f))
+                TextButton(onClick = { near = null }) { Text("Quitar") }
+            }
+            Text("Radio: ${radius.toInt()} km")
+            Slider(value = radius, onValueChange = { radius = it }, valueRange = 5f..50f, steps = 8)
+        } else {
+            OutlinedTextField(
+                value = placeText, onValueChange = { placeText = it },
+                placeholder = { Text("Pueblo o ciudad (p. ej. Lanjarón)") },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+            placeResults.forEach { p ->
+                Text(
+                    "📍 ${p.name}" + (p.province?.let { " · $it" } ?: ""),
+                    Modifier.fillMaxWidth().clickable { near = p; placeText = ""; placeResults = emptyList() }.padding(vertical = 8.dp),
+                )
+            }
+        }
+
+        // ---- Tipo de sendero ----
+        Spacer(Modifier.height(12.dp))
+        Text("Tipo de ruta", fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(null to "Todas", "OFICIAL" to "🪧 Homologadas", "GR" to "GR", "PR" to "PR", "SL" to "SL", "USUARIOS" to "👤 De usuarios").forEach { (k, l) ->
+                FilterChip(selected = trailType == k, onClick = { trailType = k }, label = { Text(l) })
+            }
+        }
+
+        // ---- Comunidad y provincia ----
+        Spacer(Modifier.height(12.dp))
+        Text("Zona", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box {
+                AssistChip(onClick = { communityMenu = true }, label = { Text(community ?: "Toda España") })
+                DropdownMenu(expanded = communityMenu, onDismissRequest = { communityMenu = false }) {
+                    DropdownMenuItem(text = { Text("Toda España") }, onClick = { community = null; province = null; communityMenu = false })
+                    Spain.communities.keys.forEach { c ->
+                        DropdownMenuItem(text = { Text(c) }, onClick = {
+                            community = c
+                            if (province != null && province !in Spain.communities[c].orEmpty()) province = null
+                            communityMenu = false
+                        })
+                    }
+                }
+            }
+            val provs = community?.let { Spain.communities[it] }.orEmpty()
+            if (provs.size > 1) Box {
+                AssistChip(onClick = { provinceMenu = true }, label = { Text(province ?: "Todas las provincias") })
+                DropdownMenu(expanded = provinceMenu, onDismissRequest = { provinceMenu = false }) {
+                    DropdownMenuItem(text = { Text("Todas las provincias") }, onClick = { province = null; provinceMenu = false })
+                    provs.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { province = p; provinceMenu = false }) }
+                }
+            }
+        }
+
+        // ---- Actividad ----
         Spacer(Modifier.height(12.dp))
         Text("Actividad", fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -275,9 +372,23 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
                 FilterChip(selected = activity == a.key, onClick = { activity = a.key }, label = { Text("${a.emoji} ${a.label}") })
             }
         }
+
+        // ---- Distancia, desnivel, duración, dificultad ----
         Spacer(Modifier.height(12.dp))
-        Text("Distancia máxima: " + if (maxKm < 1) "sin límite" else "${maxKm.toInt()} km", fontWeight = FontWeight.Bold)
-        Slider(value = maxKm, onValueChange = { maxKm = it }, valueRange = 0f..100f, steps = 19)
+        val dMin = distRange.start.toInt(); val dMax = distRange.endInclusive.toInt()
+        Text(
+            "Distancia: " + when {
+                dMin == 0 && dMax >= 100 -> "cualquiera"
+                dMax >= 100 -> "más de $dMin km"
+                else -> "$dMin – $dMax km"
+            },
+            fontWeight = FontWeight.Bold,
+        )
+        RangeSlider(value = distRange, onValueChange = { distRange = it }, valueRange = 0f..100f, steps = 19)
+        Text("Desnivel positivo máximo: " + if (maxGain < 1) "sin límite" else "${maxGain.toInt()} m", fontWeight = FontWeight.Bold)
+        Slider(value = maxGain, onValueChange = { maxGain = it }, valueRange = 0f..2000f, steps = 19)
+        Text("Duración máxima: " + if (maxHours < 1) "sin límite" else "${maxHours.toInt()} h", fontWeight = FontWeight.Bold)
+        Slider(value = maxHours, onValueChange = { maxHours = it }, valueRange = 0f..12f, steps = 11)
         Text("Dificultad máxima: " + if (maxDiff < 1) "cualquiera" else Difficulty.label(maxDiff.toInt()), fontWeight = FontWeight.Bold)
         Slider(value = maxDiff, onValueChange = { maxDiff = it }, valueRange = 0f..5f, steps = 4)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -295,10 +406,20 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
             Button(onClick = {
                 onApply(initial.copy(
                     activity = activity,
-                    maxDistanceKm = maxKm.toInt().takeIf { it >= 1 },
+                    trailType = trailType,
+                    minDistanceKm = dMin.takeIf { it >= 1 },
+                    maxDistanceKm = dMax.takeIf { it < 100 },
                     maxDifficulty = maxDiff.toInt().takeIf { it >= 1 },
+                    maxElevGainM = maxGain.toInt().takeIf { it >= 1 },
+                    maxHours = maxHours.toInt().takeIf { it >= 1 },
                     onlyCircular = circular,
                     followedOnly = followed,
+                    community = community,
+                    province = province,
+                    near = near,
+                    radiusKm = radius.toInt(),
+                    // Al elegir un pueblo, se deja de limitar a la parte del mapa que se ve
+                    bbox = if (near != null) null else initial.bbox,
                 ))
             }) { Text("Aplicar filtros") }
         }

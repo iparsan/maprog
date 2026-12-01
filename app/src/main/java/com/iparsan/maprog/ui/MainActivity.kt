@@ -1,5 +1,6 @@
 package com.iparsan.maprog.ui
 
+import kotlinx.coroutines.flow.first
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -131,7 +132,12 @@ private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit, openWikiloc: Stri
         if (openTrail != null) { nav.navigate(Routes.localTrail(openTrail)); onOpened() }
     }
     LaunchedEffect(openWikiloc) {
-        if (openWikiloc != null) { nav.navigate(Routes.wikiloc(openWikiloc)); onWikilocOpened() }
+        if (openWikiloc != null) {
+            // Si la app se acaba de abrir desde «Compartir», se espera a que la navegación esté lista
+            androidx.compose.runtime.snapshotFlow { nav.currentBackStackEntry }.first { it != null }
+            runCatching { nav.navigate(Routes.wikiloc(openWikiloc)) }
+            onWikilocOpened()
+        }
     }
 
     Scaffold(

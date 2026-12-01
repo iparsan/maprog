@@ -32,7 +32,8 @@ data class Profile(
 @Serializable
 data class RemoteTrail(
     val id: String,
-    @SerialName("user_id") val userId: String,
+    /** null en los senderos oficiales (GR/PR/SL) importados de fuentes abiertas */
+    @SerialName("user_id") val userId: String? = null,
     val username: String? = null,
     val name: String,
     val description: String = "",
@@ -55,6 +56,28 @@ data class RemoteTrail(
     @SerialName("comments_count") val commentsCount: Int = 0,
     @SerialName("trail_rank") val trailRank: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
+    /** "user" = ruta de un usuario; "osm" = sendero homologado importado de OpenStreetMap */
+    val source: String = "user",
+    @SerialName("trail_type") val trailType: String? = null,
+    val ref: String? = null,
+    val province: String? = null,
+    val community: String? = null,
+    val town: String? = null,
+    val operator: String? = null,
+    @SerialName("source_url") val sourceUrl: String? = null,
+    val attribution: String? = null,
+) {
+    val official: Boolean get() = source != "user"
+}
+
+/** Pueblo o ciudad (para el filtro "Cerca de"). */
+@Serializable
+data class Place(
+    val id: Long,
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val province: String? = null,
 )
 
 /** Datos pesados de la ruta (el track completo y los waypoints), en la tabla `trails`. */
@@ -117,9 +140,19 @@ data class ProfileUpdate(val bio: String)
 data class SearchQuery(
     val text: String = "",
     val activity: String? = null,
+    val minDistanceKm: Int? = null,
     val maxDistanceKm: Int? = null,
     val maxDifficulty: Int? = null,
+    val maxElevGainM: Int? = null,
+    val maxHours: Int? = null,
     val onlyCircular: Boolean = false,
+    /** "GR", "PR", "SL", "OFICIAL" (cualquiera de los tres) o "USUARIOS"; null = todo */
+    val trailType: String? = null,
+    val community: String? = null,
+    val province: String? = null,
+    /** "Cerca de": pueblo elegido y radio en km */
+    val near: Place? = null,
+    val radiusKm: Int = 15,
     val sort: Sort = Sort.POPULAR,
     /** límites del mapa: sur, oeste, norte, este (opción "Buscar al mover el mapa") */
     val bbox: DoubleArray? = null,
@@ -127,7 +160,35 @@ data class SearchQuery(
     val followedOnly: Boolean = false,
 )
 
-enum class Sort(val label: String) { POPULAR("Más populares"), TRAILRANK("TrailRank"), RECENT("Más recientes") }
+enum class Sort(val label: String) {
+    POPULAR("Más populares"), TRAILRANK("TrailRank"), RECENT("Más recientes"),
+    SHORTEST("Más cortas"), LONGEST("Más largas"), EASIEST("Más fáciles"),
+}
+
+/** Comunidades y provincias de España (para los filtros). */
+object Spain {
+    val communities: Map<String, List<String>> = linkedMapOf(
+        "Andalucía" to listOf("Almería", "Cádiz", "Córdoba", "Granada", "Huelva", "Jaén", "Málaga", "Sevilla"),
+        "Aragón" to listOf("Huesca", "Teruel", "Zaragoza"),
+        "Asturias" to listOf("Asturias"),
+        "Illes Balears" to listOf("Illes Balears"),
+        "Canarias" to listOf("Las Palmas", "Santa Cruz de Tenerife"),
+        "Cantabria" to listOf("Cantabria"),
+        "Castilla-La Mancha" to listOf("Albacete", "Ciudad Real", "Cuenca", "Guadalajara", "Toledo"),
+        "Castilla y León" to listOf("Ávila", "Burgos", "León", "Palencia", "Salamanca", "Segovia", "Soria", "Valladolid", "Zamora"),
+        "Cataluña" to listOf("Barcelona", "Girona", "Lleida", "Tarragona"),
+        "Comunitat Valenciana" to listOf("Alicante", "Castellón", "Valencia"),
+        "Extremadura" to listOf("Badajoz", "Cáceres"),
+        "Galicia" to listOf("A Coruña", "Lugo", "Ourense", "Pontevedra"),
+        "Comunidad de Madrid" to listOf("Madrid"),
+        "Región de Murcia" to listOf("Murcia"),
+        "Navarra" to listOf("Navarra"),
+        "País Vasco" to listOf("Álava", "Bizkaia", "Gipuzkoa"),
+        "La Rioja" to listOf("La Rioja"),
+        "Ceuta" to listOf("Ceuta"),
+        "Melilla" to listOf("Melilla"),
+    )
+}
 
 /**
  * Toda la parte social de Maprog contra Supabase (Auth + Postgres + Storage).
@@ -183,11 +244,35 @@ object Social {
         if (followed != null && followed.isEmpty()) return emptyList()
         return c().from("trail_feed").select {
             filter {
-                if (q.text.isNotBlank()) ilike("name", "%${q.text.trim()}%")
+                if (q.text.isNotBlank()) {
+                    // El texto se busca en el nombre, la referencia (GR 7, PR-A 23…), el pueblo y la provincia
+                    val t = "%${q.text.trim()}%"
+                    or {
+                        ilike("name", t); ilike("ref", t); ilike("town", t); ilike("province", t)
+                    }
+                }
                 q.activity?.let { eq("activity", it) }
+                q.minDistanceKm?.let { gte("distance_m", it * 1000.0) }
                 q.maxDistanceKm?.let { lte("distance_m", it * 1000.0) }
                 q.maxDifficulty?.let { lte("difficulty", it) }
+                q.maxElevGainM?.let { lte("elev_gain_m", it.toDouble()) }
+                q.maxHours?.let { lte("total_time_s", it * 3600L) }
                 if (q.onlyCircular) eq("circular", true)
+                when (q.trailType) {
+                    null -> {}
+                    "OFICIAL" -> neq("source", "user")
+                    "USUARIOS" -> eq("source", "user")
+                    else -> eq("trail_type", q.trailType)
+                }
+                q.community?.let { eq("community", it) }
+                q.province?.let { eq("province", it) }
+                q.near?.let { p ->
+                    // Caja alrededor del pueblo: 1° de latitud ≈ 111 km
+                    val dLat = q.radiusKm / 111.0
+                    val dLon = q.radiusKm / (111.0 * kotlin.math.cos(Math.toRadians(p.lat)))
+                    gte("start_lat", p.lat - dLat); lte("start_lat", p.lat + dLat)
+                    gte("start_lon", p.lon - dLon); lte("start_lon", p.lon + dLon)
+                }
                 q.authorId?.let { eq("user_id", it) }
                 followed?.let { isIn("user_id", it) }
                 q.bbox?.let { b ->
@@ -199,9 +284,34 @@ object Social {
                 Sort.POPULAR -> order("claps_count", Order.DESCENDING)
                 Sort.TRAILRANK -> order("trail_rank", Order.DESCENDING)
                 Sort.RECENT -> order("created_at", Order.DESCENDING)
+                Sort.SHORTEST -> order("distance_m", Order.ASCENDING)
+                Sort.LONGEST -> order("distance_m", Order.DESCENDING)
+                Sort.EASIEST -> order("difficulty", Order.ASCENDING)
             }
             limit(limit)
-        }.decodeList<RemoteTrail>()
+        }.decodeList<RemoteTrail>().let { list ->
+            // Con "Cerca de", se quitan las esquinas de la caja y se ordena por cercanía si no hay otro orden
+            val p = q.near ?: return@let list
+            val inRadius = list.filter { distKm(p.lat, p.lon, it.startLat, it.startLon) <= q.radiusKm }
+            if (q.sort == Sort.POPULAR) inRadius.sortedBy { distKm(p.lat, p.lon, it.startLat, it.startLon) } else inRadius
+        }
+    }
+
+    private fun distKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = Math.PI / 180
+        val h = Math.sin((lat2 - lat1) * r / 2).let { it * it } +
+            Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2).let { it * it }
+        return 12742 * Math.asin(Math.sqrt(h))
+    }
+
+    /** Pueblos y ciudades cuyo nombre empieza por (o contiene) el texto. */
+    suspend fun places(text: String): List<Place> {
+        if (text.trim().length < 2) return emptyList()
+        return c().from("places").select {
+            filter { ilike("name", "%${text.trim()}%") }
+            order("kind", Order.ASCENDING) // city, town, village
+            limit(15)
+        }.decodeList<Place>()
     }
 
     suspend fun trail(id: String): RemoteTrail? =
