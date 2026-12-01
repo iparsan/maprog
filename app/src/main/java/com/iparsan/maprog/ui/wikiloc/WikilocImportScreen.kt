@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,23 @@ object WikilocLinks {
 }
 
 /**
+ * Rutas de Wikiloc ya importadas (número de Wikiloc → ruta en el móvil).
+ * Wikiloc no vuelve a entregar el archivo de una ruta que se acaba de descargar,
+ * así que si ya la tienes, Maprog la abre directamente sin descargarla otra vez.
+ */
+object WikilocHistory {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("wikiloc_importadas", Context.MODE_PRIVATE)
+    fun localId(ctx: Context, wikilocId: String?): Long? =
+        wikilocId?.let { prefs(ctx).getLong(it, -1L).takeIf { v -> v > 0 } }
+    fun save(ctx: Context, wikilocId: String?, localId: Long) {
+        if (wikilocId != null) prefs(ctx).edit().putLong(wikilocId, localId).apply()
+    }
+    fun forget(ctx: Context, wikilocId: String?) {
+        if (wikilocId != null) prefs(ctx).edit().remove(wikilocId).apply()
+    }
+}
+
+/**
  * Importar una ruta de Wikiloc respetando sus condiciones:
  * se abre la página oficial de la ruta, el usuario inicia sesión con su cuenta y pulsa el botón
  * «Descargar → GPX» de Wikiloc. Maprog solo recoge ese archivo descargado y lo importa.
@@ -108,10 +126,27 @@ fun WikilocImportScreen(initialUrl: String?, onBack: () -> Unit, onImported: (Lo
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             val current = url
-            if (current == null) {
-                AskForLink(onOpen = { url = it })
-            } else {
-                WikilocBrowser(current, onBack, onImported)
+            val ctx = LocalContext.current
+            // null = comprobando; true = ya la tienes; false = hay que descargarla
+            var yaLaTienes by remember(current) { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(current) {
+                if (current == null) return@LaunchedEffect
+                val wid = WikilocLinks.trailId(current)
+                val local = WikilocHistory.localId(ctx, wid)
+                val existe = local != null && MaprogApp.instance.repo.trails.trail(local) != null
+                if (existe) {
+                    Toast.makeText(ctx, "Ya tenías esta ruta: abierta desde tu móvil", Toast.LENGTH_SHORT).show()
+                    yaLaTienes = true
+                    onImported(local!!)
+                } else {
+                    if (local != null) WikilocHistory.forget(ctx, wid) // la borraste del móvil
+                    yaLaTienes = false
+                }
+            }
+            when {
+                current == null -> AskForLink(onOpen = { url = it })
+                yaLaTienes == false -> WikilocBrowser(current, onBack, onImported)
+                else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             }
         }
     }
@@ -177,11 +212,16 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
         }
     }
 
+    val wikilocId = remember(url) { WikilocLinks.trailId(url) }
+
     fun handleBytes(bytes: ByteArray) {
+        if (state.done) return
         scope.launch {
             importing = true
             try {
                 val id = importGpxBytes(ctx, bytes)
+                state.done = true
+                WikilocHistory.save(ctx, wikilocId, id)
                 Toast.makeText(ctx, "Ruta importada desde Wikiloc", Toast.LENGTH_SHORT).show()
                 onImported(id)
             } catch (e: Exception) {
@@ -203,7 +243,8 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 importing = false
                 Toast.makeText(
                     ctx,
-                    "Wikiloc no ha entregado el archivo (${e.message}). Comprueba que has iniciado sesión en Wikiloc y vuelve a pulsar Descargar.",
+                    "Wikiloc no ha entregado el archivo (${e.message}; paso: ${state.lastStep}). " +
+                        "Si acabas de descargar esta misma ruta, Wikiloc no la repite: espera unos minutos o vuelve a la ruta y pulsa Descargar otra vez.",
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -260,12 +301,16 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 if (!req.method.equals("GET", true)) return null
                 val u = req.url.toString()
                 if (!u.startsWith("http")) return null
+                if (EstaticoRegex.containsMatchIn(u.substringBefore('?'))) return null
+                if (PosibleArchivo.containsMatchIn(u)) state.armed = true
                 val accept = req.requestHeaders["Accept"] ?: req.requestHeaders["accept"] ?: ""
                 val navegacion = req.isForMainFrame || accept.contains("text/html")
-                if (!navegacion && !PosibleArchivo.matches(u)) return null
-                if (EstaticoRegex.containsMatchIn(u.substringBefore('?'))) return null
-                val r = fetchOnce(u, req.requestHeaders) ?: return null
+                if (!navegacion && !state.armed) return null
+                state.lastStep = "petición propia"
+                val r = fetchOnce(u, req.requestHeaders)
+                if (r == null) { state.lastStep = "petición propia falló"; return null }
                 if (!r.isFile) return null // página normal: la carga el navegador como siempre
+                state.lastStep = "archivo recibido"
                 web.post { handleBytes(r.bytes) }
                 return WebResourceResponse(
                     "text/html", "utf-8",
@@ -275,6 +320,8 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
         }
 
         web.setDownloadListener { dlUrl, _, _, _, _ ->
+            if (state.done) return@setDownloadListener
+            state.lastStep = "descarga del navegador"
             if (dlUrl.startsWith("data:")) {
                 val b64 = dlUrl.substringAfter("base64,", "")
                 val bytes = if (b64.isNotEmpty()) runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
@@ -326,6 +373,12 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
 private class BrowserState {
     @Volatile var awaitingData = false
     @Volatile var pendingUrl: String? = null
+    /** Ya se ha importado la ruta (para no importarla dos veces) */
+    @Volatile var done = false
+    /** Desde que se ha visto una página de descarga, se vigila cualquier petición por si trae el archivo */
+    @Volatile var armed = false
+    /** Último paso por el que ha pasado la descarga (para el aviso de error) */
+    @Volatile var lastStep = "inicio"
 }
 
 /**
@@ -394,7 +447,7 @@ private const val CAPTURE_SCRIPT = """
 """
 
 /** URLs que pueden ser el archivo aunque no sean una navegación (descargas lanzadas por la página). */
-private val PosibleArchivo = Regex("""(download|tofile|export|/file|\.gpx|\.kml|\.kmz|\.zip|\.fit|\.tcx)""", RegexOption.IGNORE_CASE)
+private val PosibleArchivo = Regex("""(download|descarg|tofile|export|/file|\.gpx|\.kml|\.kmz|\.zip|\.fit|\.tcx)""", RegexOption.IGNORE_CASE)
 private val EstaticoRegex = Regex("""\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|mp4|json)$""", RegexOption.IGNORE_CASE)
 
 private const val PAGINA_IMPORTANDO = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -430,7 +483,14 @@ private fun fetchOnce(url: String, headers: Map<String, String>): Respuesta? = r
                 ct.contains("gpx") || ct.contains("zip") || ct.contains("octet-stream") ||
                 ct.contains("application/xml") || ct.contains("text/xml")
             )
-        if (!esArchivo) return@runCatching Respuesta(false, ByteArray(0))
+        if (!esArchivo) {
+            // Algunos servidores mandan el GPX con un tipo raro: se mira el principio del contenido
+            if (code !in 200..299 || ct.contains("text/html")) return@runCatching Respuesta(false, ByteArray(0))
+            val bytes = conn.inputStream.use { it.readBytes() }
+            val inicio = String(bytes, 0, minOf(bytes.size, 400), Charsets.UTF_8)
+            val pareceArchivo = inicio.contains("<gpx", true) || (bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte())
+            return@runCatching Respuesta(pareceArchivo, bytes)
+        }
         Respuesta(true, conn.inputStream.use { it.readBytes() })
     } finally {
         conn.disconnect()
