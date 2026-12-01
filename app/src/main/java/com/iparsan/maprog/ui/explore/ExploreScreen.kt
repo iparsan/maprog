@@ -65,7 +65,7 @@ import com.iparsan.maprog.remote.SearchQuery
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.remote.Sort
 import com.iparsan.maprog.ui.components.Avatar
-import com.iparsan.maprog.ui.components.MapLayer
+import com.iparsan.maprog.ui.components.MapPrefs
 import com.iparsan.maprog.ui.components.MapPin
 import com.iparsan.maprog.ui.components.OsmMap
 import com.iparsan.maprog.ui.components.TrailCard
@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit) {
     val repo = MaprogApp.instance.repo
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     var text by rememberSaveable { mutableStateOf("") }
     var query by remember { mutableStateOf(SearchQuery()) }
@@ -165,7 +166,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
             Box(Modifier.fillMaxSize()) {
                 OsmMap(
                     modifier = Modifier.fillMaxSize(),
-                    layer = MapLayer.TOPO,
+                    layer = MapPrefs.layer,
                     pins = results.map { r ->
                         MapPin(r.startLat, r.startLon, r.name, Activity.of(r.activity).emoji) { selected = r }
                     },
@@ -191,6 +192,10 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
                         }
                     }
                 }
+                androidx.compose.material3.SmallFloatingActionButton(
+                    onClick = { MapPrefs.next(ctx) },
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
+                ) { Text(MapPrefs.layer.short.take(2)) }
                 selected?.let { r ->
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
                         TrailCard(r.name, r.activity, r.distanceM, r.elevGainM, r.difficulty, r.username, r.trailRank, r.clapsCount, r.coverUrl) { onOpenRemote(r.id) }

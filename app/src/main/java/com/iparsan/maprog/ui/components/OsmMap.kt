@@ -1,8 +1,11 @@
 package com.iparsan.maprog.ui.components
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -16,6 +19,7 @@ import com.iparsan.maprog.ui.theme.TrackOrange
 import com.iparsan.maprog.util.TrackPt
 import com.iparsan.maprog.util.WaypointTypes
 import com.iparsan.maprog.util.Wpt
+import com.google.android.gms.maps.GoogleMap
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -31,10 +35,56 @@ import org.osmdroid.views.overlay.compass.CompassOverlay
 import org.osmdroid.views.overlay.compass.InternalCompassOrientationProvider
 import org.osmdroid.views.overlay.ScaleBarOverlay
 
-/** Capas de mapa disponibles (todas libres, sin claves). */
-enum class MapLayer(val label: String, val source: ITileSource) {
-    OSM("OpenStreetMap", TileSourceFactory.MAPNIK),
-    TOPO("Topográfico (OpenTopoMap)", TileSourceFactory.OpenTopo),
+/**
+ * Capas de mapa disponibles. Las de OpenStreetMap son libres y no necesitan clave;
+ * las de Google usan el Maps SDK for Android y solo aparecen si la app tiene clave y el móvil tiene Google Play.
+ */
+enum class MapLayer(
+    val label: String,
+    val short: String,
+    val source: ITileSource?,
+    val googleType: Int = GoogleMap.MAP_TYPE_NONE,
+) {
+    TOPO("Topográfico (OpenTopoMap)", "⛰️ Topo", TileSourceFactory.OpenTopo),
+    OSM("OpenStreetMap", "🗺️ Callejero", TileSourceFactory.MAPNIK),
+    GOOGLE("Google Maps", "🌐 Google", null, GoogleMap.MAP_TYPE_NORMAL),
+    GOOGLE_SAT("Google Satélite", "🛰️ Satélite", null, GoogleMap.MAP_TYPE_HYBRID),
+    GOOGLE_TERRAIN("Google Relieve", "🏔️ Relieve", null, GoogleMap.MAP_TYPE_TERRAIN);
+
+    val isGoogle: Boolean get() = source == null
+
+    companion object {
+        /** Capas que se pueden usar en este móvil. */
+        fun available(context: Context): List<MapLayer> =
+            if (GoogleMaps.available(context)) entries.toList() else entries.filter { !it.isGoogle }
+    }
+}
+
+/** Capa elegida por el usuario. Se guarda en el móvil y es la misma en todas las pantallas. */
+object MapPrefs {
+    private var prefs: SharedPreferences? = null
+    private val state = mutableStateOf(MapLayer.TOPO)
+    val layer: MapLayer get() = state.value
+
+    fun init(context: Context) {
+        val p = context.getSharedPreferences("mapa", Context.MODE_PRIVATE)
+        prefs = p
+        val saved = runCatching { MapLayer.valueOf(p.getString("capa", MapLayer.TOPO.name) ?: MapLayer.TOPO.name) }
+            .getOrDefault(MapLayer.TOPO)
+        state.value = if (saved in MapLayer.available(context)) saved else MapLayer.TOPO
+    }
+
+    fun set(layer: MapLayer) {
+        state.value = layer
+        prefs?.edit()?.putString("capa", layer.name)?.apply()
+    }
+
+    /** Pasa a la siguiente capa disponible (botón de capas). */
+    fun next(context: Context) {
+        val list = MapLayer.available(context)
+        val i = list.indexOf(layer)
+        set(list[(i + 1) % list.size])
+    }
 }
 
 /** Una línea a pintar en el mapa. */
@@ -50,11 +100,51 @@ data class MapPin(
 )
 
 /**
- * Mapa de OpenStreetMap (osmdroid) dentro de Compose.
+ * Mapa de Maprog dentro de Compose. Según la capa usa OpenStreetMap (osmdroid) o Google Maps.
  * Pinta líneas, marcadores, la posición actual y, opcionalmente, ajusta la vista a la ruta.
  */
 @Composable
 fun OsmMap(
+    modifier: Modifier = Modifier,
+    layer: MapLayer = MapLayer.TOPO,
+    lines: List<MapLine> = emptyList(),
+    pins: List<MapPin> = emptyList(),
+    myLat: Double? = null,
+    myLon: Double? = null,
+    fitTo: List<TrackPt>? = null,
+    follow: Boolean = false,
+    showCompass: Boolean = false,
+    initialCenter: GeoPoint = GeoPoint(37.05, -3.35), // Sierra Nevada / Alpujarra por defecto
+    initialZoom: Double = 11.0,
+    onMapMoved: ((BoundingBox) -> Unit)? = null,
+    onMapReady: ((MapView) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    if (layer.isGoogle && GoogleMaps.available(context)) {
+        GoogleMapView(
+            modifier = modifier,
+            mapType = layer.googleType,
+            lines = lines,
+            pins = pins,
+            myLat = myLat,
+            myLon = myLon,
+            fitTo = fitTo,
+            follow = follow,
+            showCompass = showCompass,
+            initialCenter = initialCenter,
+            initialZoom = initialZoom,
+            onMapMoved = onMapMoved,
+        )
+    } else {
+        OsmdroidMap(
+            modifier, if (layer.isGoogle) MapLayer.TOPO else layer, lines, pins, myLat, myLon, fitTo, follow,
+            showCompass, initialCenter, initialZoom, onMapMoved, onMapReady,
+        )
+    }
+}
+
+@Composable
+private fun OsmdroidMap(
     modifier: Modifier = Modifier,
     layer: MapLayer = MapLayer.TOPO,
     lines: List<MapLine> = emptyList(),
@@ -114,7 +204,8 @@ fun OsmMap(
             map
         },
         update = { m ->
-            if (m.tileProvider.tileSource != layer.source) m.setTileSource(layer.source)
+            val src = layer.source ?: TileSourceFactory.OpenTopo
+            if (m.tileProvider.tileSource != src) m.setTileSource(src)
 
             // Quita las capas dinámicas anteriores y vuelve a pintar
             m.overlays.removeAll(state.dynamic)

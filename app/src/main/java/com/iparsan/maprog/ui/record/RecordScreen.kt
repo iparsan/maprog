@@ -85,7 +85,7 @@ import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.recording.RecordingService
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.ui.components.ElevationProfile
-import com.iparsan.maprog.ui.components.MapLayer
+import com.iparsan.maprog.ui.components.MapPrefs
 import com.iparsan.maprog.ui.components.MapLine
 import com.iparsan.maprog.ui.components.OsmMap
 import com.iparsan.maprog.ui.components.Stat
@@ -112,7 +112,7 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
 
     var hasPermission by remember { mutableStateOf(hasLocationPermission(ctx)) }
     var preview by remember { mutableStateOf<Location?>(null) }
-    var layer by remember { mutableStateOf(MapLayer.TOPO) }
+    val layer = MapPrefs.layer
     var showElevation by remember { mutableStateOf(false) }
     var showWaypoint by remember { mutableStateOf(false) }
     var showSave by remember { mutableStateOf(false) }
@@ -184,8 +184,8 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
 
         // ---- Controles del mapa ----
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallFloatingActionButton(onClick = { layer = if (layer == MapLayer.TOPO) MapLayer.OSM else MapLayer.TOPO }) {
-                Icon(Icons.Filled.Layers, "Capas")
+            SmallFloatingActionButton(onClick = { MapPrefs.next(ctx) }) {
+                Icon(Icons.Filled.Layers, "Cambiar mapa (ahora: ${layer.label})")
             }
             SmallFloatingActionButton(onClick = { followMe = !followMe }) {
                 Text(if (followMe) "🎯" else "📍")

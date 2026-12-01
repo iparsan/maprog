@@ -55,9 +55,9 @@ app/src/main/java/com/iparsan/maprog/
 supabase/schema.sql         Tablas, seguridad RLS, vistas y almacenamiento de fotos
 ```
 
-**Tecnologías:** Kotlin · Jetpack Compose (Material 3) · Room · osmdroid (OpenStreetMap) · Supabase (PostgreSQL, Auth, Storage) · Ktor · Coil · GitHub Actions.
+**Tecnologías:** Kotlin · Jetpack Compose (Material 3) · Room · osmdroid (OpenStreetMap) · Google Maps SDK (opcional) · Supabase (PostgreSQL, Auth, Storage) · Ktor · Coil · GitHub Actions.
 
-Todas las dependencias son de código abierto, y la app no usa Google Play Services.
+Los mapas por defecto son libres (OpenStreetMap y OpenTopoMap). Desde el botón de capas también se pueden elegir **Google Maps, Google Satélite y Google Relieve**; esas capas solo aparecen si la app se compila con una clave `MAPS_API_KEY` (secreto de GitHub Actions o `local.properties`) y el móvil tiene Google Play Services. Sin clave, Maprog funciona igual solo con mapas libres.
 
 ### Detalles técnicos interesantes
 

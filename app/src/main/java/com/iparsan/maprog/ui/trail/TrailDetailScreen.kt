@@ -70,7 +70,7 @@ import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.ui.components.Avatar
 import com.iparsan.maprog.ui.components.DifficultyChip
 import com.iparsan.maprog.ui.components.ElevationProfile
-import com.iparsan.maprog.ui.components.MapLayer
+import com.iparsan.maprog.ui.components.MapPrefs
 import com.iparsan.maprog.ui.components.OsmMap
 import com.iparsan.maprog.ui.components.Stat
 import com.iparsan.maprog.ui.components.TrailRankBadge
@@ -106,7 +106,7 @@ fun TrailDetailScreen(
     var savedLocalId by remember { mutableStateOf<Long?>(localId) }
     var showLists by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var layer by remember { mutableStateOf(MapLayer.TOPO) }
+    val layer = MapPrefs.layer
 
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
 
@@ -179,9 +179,9 @@ fun TrailDetailScreen(
                         fitTo = t.points,
                     )
                     TextButton(
-                        onClick = { layer = if (layer == MapLayer.TOPO) MapLayer.OSM else MapLayer.TOPO },
+                        onClick = { MapPrefs.next(ctx) },
                         modifier = Modifier.align(Alignment.TopEnd),
-                    ) { Text(if (layer == MapLayer.TOPO) "🗺️ Callejero" else "⛰️ Topo") }
+                    ) { Text(layer.short) }
                 }
             }
             // ---- Cabecera ----
