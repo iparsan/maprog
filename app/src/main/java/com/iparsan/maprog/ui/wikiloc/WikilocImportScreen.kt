@@ -270,6 +270,17 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
             @JavascriptInterface
             fun notAFile() { state.awaitingData = false; web.post { importing = false } }
 
+            /** La respuesta del formulario es una página: se carga tal cual en el navegador, sin repetir el envío. */
+            @JavascriptInterface
+            fun showPage(pageUrl: String, html: String) {
+                state.awaitingData = false
+                state.lastStep = "página tras el formulario"
+                web.post {
+                    importing = false
+                    web.loadDataWithBaseURL(pageUrl, html, "text/html", "utf-8", pageUrl)
+                }
+            }
+
             @JavascriptInterface
             fun fail(message: String) {
                 state.awaitingData = false
@@ -422,13 +433,15 @@ private const val CAPTURE_SCRIPT = """
       .then(function (b) { if (b) leer(b); else MaprogBridge.fail('no es un archivo'); })
       .catch(function (e) { MaprogBridge.fail(String(e)); });
   };
-  // Envía el formulario de descarga con fetch (una sola petición) y entrega el archivo a Maprog.
-  // Devuelve true si se ha encargado del envío.
+  // El formulario «Descarga» de Wikiloc se envía una sola vez, con fetch:
+  //  - si la respuesta es el archivo, se entrega a Maprog;
+  //  - si es una página, Maprog la carga en el navegador tal cual (sin volver a enviar el formulario),
+  //    y si esa página pide luego el archivo, Maprog lo recoge en esa petición (shouldInterceptRequest).
   var envioOriginal = HTMLFormElement.prototype.submit;
   function capturar(f, submitter) {
     if (!f || f.__maprogPass) return false;
     var act = f.getAttribute('action') || location.href;
-    if (!/download|descarg|file/i.test(act + ' ' + location.href)) return false;
+    if (!/download|descarg/i.test(act + ' ' + location.href)) return false;
     var fd;
     try { fd = new FormData(f, submitter); } catch (x) {
       fd = new FormData(f);
@@ -444,13 +457,7 @@ private const val CAPTURE_SCRIPT = """
         var ct = resp.headers.get('content-type') || '';
         var cd = resp.headers.get('content-disposition') || '';
         if (/text\/html/i.test(ct) && !/attachment/i.test(cd)) {
-          // Es una página (p. ej. iniciar sesión): se muestra esa misma respuesta, sin volver a enviar el formulario
-          return resp.text().then(function (html) {
-            MaprogBridge.notAFile();
-            var base = '<base href="' + resp.url.replace(/"/g, '&quot;') + '">';
-            html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + base; }) : base + html;
-            document.open(); document.write(html); document.close();
-          });
+          return resp.text().then(function (html) { MaprogBridge.showPage(resp.url, html); });
         }
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         return resp.blob().then(leer);
@@ -458,7 +465,6 @@ private const val CAPTURE_SCRIPT = """
       .catch(function (err) { MaprogBridge.fail(String(err)); });
     return true;
   }
-  // Algunas webs envían el formulario por código (form.submit()), que no lanza el evento «submit»
   HTMLFormElement.prototype.submit = function () {
     if (!capturar(this, null)) return envioOriginal.call(this);
   };
