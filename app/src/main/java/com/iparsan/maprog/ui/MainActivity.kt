@@ -44,6 +44,8 @@ import com.iparsan.maprog.ui.profile.UserScreen
 import com.iparsan.maprog.ui.record.RecordScreen
 import com.iparsan.maprog.ui.theme.MaprogTheme
 import com.iparsan.maprog.ui.trail.TrailDetailScreen
+import com.iparsan.maprog.ui.wikiloc.WikilocImportScreen
+import com.iparsan.maprog.ui.wikiloc.WikilocLinks
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -54,6 +56,8 @@ object Routes {
     fun remoteTrail(id: String) = "trail/remote/$id"
     fun user(id: String) = "user/$id"
     fun list(id: Long) = "list/$id"
+    const val WIKILOC = "wikiloc?url={url}"
+    fun wikiloc(url: String?) = if (url == null) "wikiloc" else "wikiloc?url=${Uri.encode(url)}"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -67,19 +71,36 @@ private val tabs = listOf(
 class MainActivity : ComponentActivity() {
 
     private val openTrail = mutableStateOf<Long?>(null)
+    private val openWikiloc = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleGpxIntent(intent)
+        handleShareIntent(intent)
         setContent {
-            MaprogTheme { MaprogRoot(openTrail.value) { openTrail.value = null } }
+            MaprogTheme {
+                MaprogRoot(
+                    openTrail = openTrail.value, onOpened = { openTrail.value = null },
+                    openWikiloc = openWikiloc.value, onWikilocOpened = { openWikiloc.value = null },
+                )
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleGpxIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    /** «Compartir» desde Wikiloc u otra app: si el texto trae un enlace de Wikiloc, abre la pantalla de importación. */
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val link = WikilocLinks.extract(text)
+        if (link != null) openWikiloc.value = link
+        else Toast.makeText(this, "Para importar, comparte el enlace de una ruta de Wikiloc", Toast.LENGTH_LONG).show()
     }
 
     /** Si abres un .gpx con Maprog desde otra app, se importa y se abre su ficha. */
@@ -99,7 +120,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit) {
+private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit, openWikiloc: String?, onWikilocOpened: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -108,6 +129,9 @@ private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit) {
 
     LaunchedEffect(openTrail) {
         if (openTrail != null) { nav.navigate(Routes.localTrail(openTrail)); onOpened() }
+    }
+    LaunchedEffect(openWikiloc) {
+        if (openWikiloc != null) { nav.navigate(Routes.wikiloc(openWikiloc)); onWikilocOpened() }
     }
 
     Scaffold(
@@ -144,6 +168,17 @@ private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit) {
                     onOpenRemote = { nav.navigate(Routes.remoteTrail(it)) },
                     onOpenUser = { nav.navigate(Routes.user(it)) },
                     onOpenList = { nav.navigate(Routes.list(it)) },
+                    onImportWikiloc = { nav.navigate(Routes.wikiloc(null)) },
+                )
+            }
+            composable(
+                Routes.WIKILOC,
+                listOf(navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e ->
+                WikilocImportScreen(
+                    initialUrl = e.arguments?.getString("url"),
+                    onBack = { nav.popBackStack() },
+                    onImported = { id -> nav.navigate(Routes.localTrail(id)) { popUpTo(Routes.WIKILOC) { inclusive = true } } },
                 )
             }
             composable("trail/local/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e ->

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -74,6 +75,7 @@ fun ProfileScreen(
     onOpenRemote: (String) -> Unit,
     onOpenUser: (String) -> Unit,
     onOpenList: (Long) -> Unit,
+    onImportWikiloc: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val repo = MaprogApp.instance.repo
@@ -114,6 +116,7 @@ fun ProfileScreen(
             TopAppBar(
                 title = { Text("Perfil") },
                 actions = {
+                    IconButton(onClick = onImportWikiloc) { Icon(Icons.Filled.Link, "Importar desde Wikiloc") }
                     IconButton(onClick = { importer.launch(arrayOf("*/*")) }) { Icon(Icons.Filled.FileOpen, "Importar GPX") }
                     if (userId != null) IconButton(onClick = {
                         scope.launch { Social.signOut(); userId = null; profile = null }

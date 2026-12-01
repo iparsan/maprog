@@ -35,6 +35,10 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.1.0**
+- Mapas de Google (normal, satélite y relieve) como capas opcionales del botón de capas.
+- **Importar desde Wikiloc:** en Perfil (icono de enlace) o con «Compartir → Maprog» desde Wikiloc. Se abre la página oficial de la ruta; el usuario inicia sesión con su cuenta de Wikiloc y pulsa «Descargar → GPX», y Maprog importa ese archivo. No se extraen datos de Wikiloc de forma automática.
+
 **Lo que no se ha copiado** porque en Wikiloc es Premium o necesita servicios de pago: identificador de cimas con realidad aumentada, planificador automático de rutas, seguimiento en directo por enlace y envío a relojes Garmin.
 
 ## 🏗️ Arquitectura
