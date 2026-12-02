@@ -16,12 +16,16 @@ class EmojiDrawable(context: Context, private val emoji: String) : Drawable() {
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000; style = Paint.Style.STROKE; strokeWidth = 1.5f * density }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 17 * density; textAlign = Paint.Align.CENTER }
 
+    // Se dibuja en el centro de sus «bounds»: el mapa coloca ahí el marcador.
+    // (Antes se dibujaba en la esquina (0,0) y el marcador salía arriba a la izquierda del mapa.)
     override fun draw(canvas: Canvas) {
-        val r = size / 2f
-        canvas.drawCircle(r, r, r - density, bg)
-        canvas.drawCircle(r, r, r - density, border)
-        val y = r - (text.descent() + text.ascent()) / 2
-        canvas.drawText(emoji, r, y, text)
+        val b = bounds
+        val cx = b.exactCenterX(); val cy = b.exactCenterY()
+        val r = minOf(b.width(), b.height()).takeIf { it > 0 }?.div(2f) ?: (size / 2f)
+        canvas.drawCircle(cx, cy, r - density, bg)
+        canvas.drawCircle(cx, cy, r - density, border)
+        val y = cy - (text.descent() + text.ascent()) / 2
+        canvas.drawText(emoji, cx, y, text)
     }
     override fun getIntrinsicWidth() = size
     override fun getIntrinsicHeight() = size
@@ -32,17 +36,20 @@ class EmojiDrawable(context: Context, private val emoji: String) : Drawable() {
 }
 
 /** Punto azul de "tu posición". */
-class DotDrawable(private val color: Int) : Drawable() {
-    private val size = 48
+class DotDrawable(private val color: Int, density: Float = android.content.res.Resources.getSystem().displayMetrics.density) : Drawable() {
+    private val size = (26 * density).toInt() // en dp, para que se vea igual en cualquier pantalla
     private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = (color and 0x00FFFFFF) or 0x40000000 }
     private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
+    // Centrado en sus «bounds» (donde el mapa sitúa tu posición), no en la esquina del mapa
     override fun draw(canvas: Canvas) {
-        val r = size / 2f
-        canvas.drawCircle(r, r, r, halo)
-        canvas.drawCircle(r, r, r * 0.45f, white)
-        canvas.drawCircle(r, r, r * 0.33f, dot)
+        val b = bounds
+        val cx = b.exactCenterX(); val cy = b.exactCenterY()
+        val r = minOf(b.width(), b.height()).takeIf { it > 0 }?.div(2f) ?: (size / 2f)
+        canvas.drawCircle(cx, cy, r, halo)
+        canvas.drawCircle(cx, cy, r * 0.45f, white)
+        canvas.drawCircle(cx, cy, r * 0.33f, dot)
     }
     override fun getIntrinsicWidth() = size
     override fun getIntrinsicHeight() = size

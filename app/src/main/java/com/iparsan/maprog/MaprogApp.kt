@@ -1,12 +1,14 @@
 package com.iparsan.maprog
 
 import android.app.Application
+import coil.ImageLoader
+import coil.ImageLoaderFactory
 import com.iparsan.maprog.data.Repo
 import com.iparsan.maprog.recording.RecordingService
 import com.iparsan.maprog.ui.components.MapPrefs
 import org.osmdroid.config.Configuration
 
-class MaprogApp : Application() {
+class MaprogApp : Application(), ImageLoaderFactory {
     lateinit var repo: Repo
         private set
 
@@ -23,6 +25,22 @@ class MaprogApp : Application() {
         repo = Repo(this)
         MapPrefs.init(this) // capa de mapa elegida (OpenStreetMap, Topo o Google)
         RecordingService.createChannel(this)
+    }
+
+    /**
+     * Cargador de imágenes de la app (Coil). Se identifica como «Maprog»: Wikimedia Commons,
+     * de donde salen las fotos de los senderos, rechaza (error 403) las peticiones que solo dicen «okhttp».
+     */
+    override fun newImageLoader(): ImageLoader {
+        val ua = "Maprog/${BuildConfig.VERSION_NAME} (https://github.com/iparsan/maprog)"
+        return ImageLoader.Builder(this)
+            .okHttpClient {
+                okhttp3.OkHttpClient.Builder()
+                    .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", ua).build()) }
+                    .build()
+            }
+            .crossfade(true)
+            .build()
     }
 
     companion object {

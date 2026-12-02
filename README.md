@@ -35,6 +35,10 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.2.6**
+- **Fotos de los senderos visibles:** el cargador de imágenes se identifica como «Maprog» (Wikimedia Commons rechazaba con error 403 las peticiones que solo se identificaban como «okhttp»).
+- **Tu posición y los marcadores en su sitio:** el punto azul de tu ubicación y los iconos de salida y meta se dibujaban en la esquina superior izquierda del mapa (OpenStreetMap/Topo); ahora salen donde corresponde.
+
 **Novedades de la versión 1.2.5**
 - **Senderos oficiales:** los senderos homologados salen ahora únicamente del producto «Senderos FEDME» del Centro de Descargas del CNIG (IGN): 3.460 etapas completas de GR, PR y SL, sin duplicados (cada una con su identificador oficial), con las altitudes del propio archivo. Se revisa la lista oficial cada semana (altas, cambios y bajas). Ya no se usan senderos de OpenStreetMap. Importador: `supabase/functions/importar-fedme`.
 - **Foto de cada sendero:** foto libre de la zona (paisaje o montaña) tomada junto al trazado, de Wikimedia Commons, con su autor y licencia bajo la foto en la ficha. Buscador de fotos: `supabase/functions/fotos-senderos`.
