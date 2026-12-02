@@ -35,6 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -242,8 +247,9 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 handleBytes(bytes)
             } catch (e: Exception) {
                 importing = false
-                errorText = "Wikiloc no ha entregado el archivo a Maprog (${e.message}).\n\nPaso: ${state.lastStep}.\n\n" +
-                    "Puedes descargarla en Chrome: al abrir el archivo descargado, elige Maprog y se importará igual."
+                state.log("descarga desde la app: ${e.message}")
+                state.watchStart = 0
+                errorText = "Wikiloc no ha entregado el archivo a Maprog (${e.message})."
             }
         }
     }
@@ -253,7 +259,11 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
         // Puente con la página: Wikiloc entrega el archivo dentro de su propia sesión y Maprog lo recoge aquí
         web.addJavascriptInterface(object {
             @JavascriptInterface
-            fun started() { state.awaitingData = true; web.post { importing = true } }
+            fun started() { state.awaitingData = true; state.watchStart = System.currentTimeMillis(); web.post { importing = true } }
+
+            /** Mensajes de diagnóstico desde la página */
+            @JavascriptInterface
+            fun trace(msg: String) { state.log("página: " + msg.take(200)) }
 
             @JavascriptInterface
             fun deliver(base64: String) {
@@ -274,10 +284,17 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
             @JavascriptInterface
             fun showPage(pageUrl: String, html: String) {
                 state.awaitingData = false
-                state.lastStep = "página tras el formulario"
+                state.lastStep = "página tras el formulario: ${corta(pageUrl)} (${html.length} caracteres)"
                 web.post {
                     importing = false
-                    web.loadDataWithBaseURL(pageUrl, html, "text/html", "utf-8", pageUrl)
+                    if (html.trim().length < 300) {
+                        // Respuesta vacía: en vez de dejar la pantalla en blanco, se avisa con el plan B
+                        state.watchStart = 0
+                        errorText = "Wikiloc ha respondido con una página vacía al pulsar «Descarga»."
+                    } else {
+                        state.watchStart = System.currentTimeMillis()
+                        web.loadDataWithBaseURL(pageUrl, html, "text/html", "utf-8", pageUrl)
+                    }
                 }
             }
 
@@ -289,13 +306,14 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 web.post {
                     importing = false
                     if (pending != null) nativeDownload(pending, web.settings.userAgentString, web.url)
-                    else errorText = "No se pudo descargar: $message\n\nPaso: ${state.lastStep}."
+                    else { state.log("fallo: $message"); state.watchStart = 0; errorText = "No se pudo descargar: $message" }
                 }
             }
         }, "MaprogBridge")
 
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
+                state.log("página cargada: ${corta(url)}")
                 view?.evaluateJavascript(CAPTURE_SCRIPT, null)
             }
 
@@ -314,9 +332,10 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 val accept = req.requestHeaders["Accept"] ?: req.requestHeaders["accept"] ?: ""
                 val navegacion = req.isForMainFrame || accept.contains("text/html")
                 if (!navegacion && !PosibleArchivo.containsMatchIn(u)) return null
-                state.lastStep = "petición de ${req.url.host}"
+                state.lastStep = "petición ${corta(u)}"
                 val r = fetchOnce(u, req.requestHeaders)
                 if (r == null) { state.lastStep = "sin conexión con ${req.url.host}"; return null }
+                state.log("  → ${r.code} ${r.contentType.substringBefore(';')} ${r.bytes.size} B${if (r.isFile) " (ARCHIVO)" else ""}${if (r.finalUrl != u) " → " + corta(r.finalUrl) else ""}")
                 if (r.isFile) {
                     state.lastStep = "archivo recibido"
                     web.post { handleBytes(r.bytes) }
@@ -328,9 +347,10 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
             }
         }
 
-        web.setDownloadListener { dlUrl, _, _, _, _ ->
+        web.setDownloadListener { dlUrl, _, disposition, mime, length ->
             if (state.done) return@setDownloadListener
-            state.lastStep = "descarga del navegador"
+            state.lastStep = "descarga del navegador: ${corta(dlUrl)} ($mime, $length B, ${disposition.take(60)})"
+            state.watchStart = System.currentTimeMillis()
             if (dlUrl.startsWith("data:")) {
                 val b64 = dlUrl.substringAfter("base64,", "")
                 val bytes = if (b64.isNotEmpty()) runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
@@ -355,14 +375,31 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
 
     BackHandler { if (web.canGoBack()) web.goBack() else onBack() }
 
+    // Vigilante: si tras pulsar «Descarga» pasan 20 s sin que llegue la ruta, se ofrece el plan B
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            val inicio = state.watchStart
+            if (inicio > 0 && !state.done && errorText == null && System.currentTimeMillis() - inicio > 20_000) {
+                state.watchStart = 0
+                importing = false
+                state.log("20 s sin recibir la ruta")
+                errorText = "La ruta no ha llegado a Maprog."
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Surface(color = MaterialTheme.colorScheme.primaryContainer) {
-            Text(
-                "Inicia sesión si te lo pide y pulsa «Descargar» → formato GPX. Maprog lo importará solo.",
-                Modifier.fillMaxWidth().padding(10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Inicia sesión si te lo pide y pulsa «Descargar» → formato GPX. Maprog lo importará solo.",
+                    Modifier.weight(1f).padding(10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                androidx.compose.material3.TextButton(onClick = { errorText = "Registro de la descarga hasta ahora." }) { Text("Registro") }
+            }
         }
         if (progress in 1..99) LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
         Box(Modifier.fillMaxSize()) {
@@ -371,7 +408,18 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { errorText = null },
                     title = { Text("No se pudo importar") },
-                    text = { Text(msg) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Text(msg)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Plan B: pulsa «Abrir en Chrome», descarga allí el GPX y, al abrir el archivo descargado, elige Maprog: se importará igual.")
+                            Spacer(Modifier.height(10.dp))
+                            Text("Registro (mándaselo a quien mantiene la app):", style = MaterialTheme.typography.labelMedium)
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(state.logText(), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                            }
+                        }
+                    },
                     confirmButton = {
                         androidx.compose.material3.TextButton(onClick = {
                             errorText = null
@@ -381,7 +429,16 @@ private fun WikilocBrowser(url: String, onBack: () -> Unit, onImported: (Long) -
                             }
                         }) { Text("Abrir en Chrome") }
                     },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = { errorText = null }) { Text("Cerrar") } },
+                    dismissButton = {
+                        Row {
+                            androidx.compose.material3.TextButton(onClick = {
+                                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Registro Maprog", state.logText()))
+                                Toast.makeText(ctx, "Registro copiado", Toast.LENGTH_SHORT).show()
+                            }) { Text("Copiar registro") }
+                            androidx.compose.material3.TextButton(onClick = { errorText = null }) { Text("Cerrar") }
+                        }
+                    },
                 )
             }
             if (importing) {
@@ -405,7 +462,25 @@ private class BrowserState {
     @Volatile var armed = false
     /** Último paso por el que ha pasado la descarga (para el aviso de error) */
     @Volatile var lastStep = "inicio"
+        set(v) { field = v; log(v) }
+    /** Momento en que empezó la descarga (0 = no hay ninguna en curso); si pasa mucho sin llegar la ruta, se avisa */
+    @Volatile var watchStart = 0L
+    /** Registro de diagnóstico: qué ha respondido Wikiloc en cada paso (se muestra si algo falla) */
+    val logLines = java.util.concurrent.CopyOnWriteArrayList<String>()
+    fun log(msg: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        logLines.add("$t  $msg")
+        while (logLines.size > 40) logLines.removeAt(0)
+    }
+    fun logText() = logLines.joinToString("\n")
 }
+
+/** Dirección acortada para el registro (sin parámetros privados). */
+private fun corta(u: String?): String = u?.let {
+    val sinQuery = it.substringBefore('?')
+    val q = it.substringAfter('?', "").split('&').filter { p -> p.startsWith("id=") || p.startsWith("event=") }.joinToString("&")
+    sinQuery.take(70) + if (q.isNotEmpty()) "?$q" else ""
+} ?: "?"
 
 /**
  * Se inyecta en cada página. No hace nada por sí solo: solo actúa cuando el usuario pulsa
@@ -452,10 +527,12 @@ private const val CAPTURE_SCRIPT = """
     var opciones = { method: metodo, credentials: 'include' };
     if (metodo === 'GET') fd.forEach(function (v, k) { url.searchParams.append(k, v); }); else opciones.body = fd;
     MaprogBridge.started();
+    MaprogBridge.trace('formulario ' + metodo + ' ' + url.pathname + ' (' + [].slice.call(fd.keys ? fd.keys() : []).join(',') + ')');
     fetch(url.toString(), opciones)
       .then(function (resp) {
         var ct = resp.headers.get('content-type') || '';
         var cd = resp.headers.get('content-disposition') || '';
+        MaprogBridge.trace('respuesta ' + resp.status + ' ' + ct + ' ' + cd + (resp.redirected ? ' redirigida a ' + resp.url.split('?')[0] : ''));
         if (/text\/html/i.test(ct) && !/attachment/i.test(cd)) {
           return resp.text().then(function (html) { MaprogBridge.showPage(resp.url, html); });
         }

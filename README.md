@@ -35,6 +35,12 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.3.1**
+- **Filtros de selección múltiple:** se pueden marcar a la vez varios tipos de ruta (p. ej. PR y SL), varias comunidades autónomas, varias provincias y varias actividades.
+- **Fotos para todos los senderos:** si no hay foto de paisaje junto al trazado, se usa la del pueblo de salida (la del artículo de Wikipedia del pueblo o una foto libre del pueblo), con su autor y licencia.
+- **Wikiloc:** registro de diagnóstico (botón «Registro» y, si falla, en el aviso, con «Copiar registro»), aviso automático si la ruta no llega en 20 s y plan B «Abrir en Chrome». Ya no se queda la pantalla en blanco si Wikiloc responde con una página vacía.
+- **GPX compartidos:** Maprog acepta archivos GPX compartidos desde cualquier app (Wikiloc, Descargas, WhatsApp…) y abrir el GPX descargado con Chrome.
+
 **Novedades de la versión 1.3.0**
 - **Mapas del IGN:** dos capas nuevas en el menú de capas, el **Mapa Topográfico Nacional** («🧭 IGN») y la **foto aérea del PNOA** («📷 Aérea IGN»), junto a OpenStreetMap, OpenTopoMap y Google. Licencia CC BY 4.0 (ign.es / scne.es); los créditos de cada mapa se muestran en una esquina.
 - **Rutas sin conexión:** botón «Descargar para usar sin conexión» en la ficha de cualquier ruta (tuyas, publicadas y senderos homologados). Guarda la ruta en el móvil y descarga el mapa topográfico del IGN de una franja de 1,5 km a cada lado del trazado (zoom 11–16; en rutas muy largas, algo menos de zoom), unos 5–30 MB por ruta.

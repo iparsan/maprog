@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
     /** «Compartir» desde Wikiloc u otra app: si el texto trae un enlace de Wikiloc, abre la pantalla de importación. */
     private fun handleShareIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
+        // Un archivo GPX compartido: se importa directamente
+        @Suppress("DEPRECATION")
+        val stream = (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else intent.getParcelableExtra(Intent.EXTRA_STREAM)) as Uri?
+        if (stream != null) { importGpxUri(stream); return }
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
         val link = WikilocLinks.extract(text)
         if (link != null) openWikiloc.value = link
@@ -108,6 +113,10 @@ class MainActivity : ComponentActivity() {
     private fun handleGpxIntent(intent: Intent?) {
         val uri: Uri = intent?.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return
+        importGpxUri(uri)
+    }
+
+    private fun importGpxUri(uri: Uri) {
         lifecycleScope.launch {
             try {
                 val id = (application as MaprogApp).repo.importGpx(uri)
@@ -129,7 +138,12 @@ private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit, openWikiloc: Stri
     val showBar = route in tabs.map { it.route }
 
     LaunchedEffect(openTrail) {
-        if (openTrail != null) { nav.navigate(Routes.localTrail(openTrail)); onOpened() }
+        if (openTrail != null) {
+            // Si la app se acaba de abrir con un GPX, se espera a que la navegación esté lista
+            androidx.compose.runtime.snapshotFlow { nav.currentBackStackEntry }.first { it != null }
+            runCatching { nav.navigate(Routes.localTrail(openTrail)) }
+            onOpened()
+        }
     }
     LaunchedEffect(openWikiloc) {
         if (openWikiloc != null) {

@@ -263,9 +263,9 @@ private fun authorLabel(r: RemoteTrail): String? {
 
 private fun activeFilters(q: SearchQuery): String {
     val n = listOfNotNull(
-        q.activity, q.minDistanceKm, q.maxDistanceKm, q.maxDifficulty, q.maxElevGainM, q.maxHours,
+        q.activities.takeIf { it.isNotEmpty() }, q.minDistanceKm, q.maxDistanceKm, q.maxDifficulty, q.maxElevGainM, q.maxHours,
         if (q.onlyCircular) 1 else null, if (q.followedOnly) 1 else null,
-        q.trailType, q.community, q.province, q.near,
+        q.trailKinds.takeIf { it.isNotEmpty() }, q.communities.takeIf { it.isNotEmpty() }, q.provinces.takeIf { it.isNotEmpty() }, q.near,
     ).size
     return if (n > 0) " ($n)" else ""
 }
@@ -274,8 +274,9 @@ private fun activeFilters(q: SearchQuery): String {
 @Composable
 private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
     val scope = rememberCoroutineScope()
-    var activity by remember { mutableStateOf(initial.activity) }
-    var trailType by remember { mutableStateOf(initial.trailType) }
+    // Selección múltiple: conjuntos de valores elegidos (vacío = todos)
+    var activities by remember { mutableStateOf(initial.activities) }
+    var kinds by remember { mutableStateOf(initial.trailKinds) }
     // Distancia en km: 0 = sin mínimo, 100 = sin máximo
     var distRange by remember { mutableStateOf((initial.minDistanceKm ?: 0).toFloat()..(initial.maxDistanceKm ?: 100).toFloat()) }
     var maxDiff by remember { mutableStateOf((initial.maxDifficulty ?: 0).toFloat()) }
@@ -283,14 +284,12 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
     var maxHours by remember { mutableStateOf((initial.maxHours ?: 0).toFloat()) }
     var circular by remember { mutableStateOf(initial.onlyCircular) }
     var followed by remember { mutableStateOf(initial.followedOnly) }
-    var community by remember { mutableStateOf(initial.community) }
-    var province by remember { mutableStateOf(initial.province) }
+    var communities by remember { mutableStateOf(initial.communities) }
+    var provinces by remember { mutableStateOf(initial.provinces) }
     var near by remember { mutableStateOf(initial.near) }
     var radius by remember { mutableStateOf(initial.radiusKm.toFloat()) }
     var placeText by remember { mutableStateOf("") }
     var placeResults by remember { mutableStateOf<List<Place>>(emptyList()) }
-    var communityMenu by remember { mutableStateOf(false) }
-    var provinceMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(placeText) {
         delay(350)
@@ -324,49 +323,46 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
             }
         }
 
-        // ---- Tipo de sendero ----
+        // ---- Tipo de ruta (se pueden marcar varios: p. ej. PR y SL a la vez) ----
         Spacer(Modifier.height(12.dp))
-        Text("Tipo de ruta", fontWeight = FontWeight.Bold)
+        Text("Tipo de ruta (puedes marcar varios)", fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(null to "Todas", "OFICIAL" to "🪧 Homologadas", "GR" to "GR", "PR" to "PR", "SL" to "SL", "USUARIOS" to "👤 De usuarios").forEach { (k, l) ->
-                FilterChip(selected = trailType == k, onClick = { trailType = k }, label = { Text(l) })
+            FilterChip(selected = kinds.isEmpty(), onClick = { kinds = emptySet() }, label = { Text("Todas") })
+            listOf("GR" to "🪧 GR", "PR" to "🪧 PR", "SL" to "🪧 SL", "USUARIO" to "👤 De usuarios").forEach { (k, l) ->
+                FilterChip(selected = k in kinds, onClick = { kinds = kinds.toggle(k) }, label = { Text(l) })
             }
         }
 
-        // ---- Comunidad y provincia ----
+        // ---- Comunidades y provincias (varias a la vez) ----
         Spacer(Modifier.height(12.dp))
-        Text("Zona", fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box {
-                AssistChip(onClick = { communityMenu = true }, label = { Text(community ?: "Toda España") })
-                DropdownMenu(expanded = communityMenu, onDismissRequest = { communityMenu = false }) {
-                    DropdownMenuItem(text = { Text("Toda España") }, onClick = { community = null; province = null; communityMenu = false })
-                    Spain.communities.keys.forEach { c ->
-                        DropdownMenuItem(text = { Text(c) }, onClick = {
-                            community = c
-                            if (province != null && province !in Spain.communities[c].orEmpty()) province = null
-                            communityMenu = false
-                        })
-                    }
-                }
+        Text("Comunidad autónoma (puedes marcar varias)", fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = communities.isEmpty(), onClick = { communities = emptySet(); provinces = emptySet() }, label = { Text("Toda España") })
+            Spain.communities.keys.forEach { c ->
+                FilterChip(selected = c in communities, onClick = {
+                    communities = communities.toggle(c)
+                    // Si se quita una comunidad, se quitan también sus provincias
+                    if (c !in communities) provinces = provinces - Spain.communities[c].orEmpty().toSet()
+                }, label = { Text(c) })
             }
-            val provs = community?.let { Spain.communities[it] }.orEmpty()
-            if (provs.size > 1) Box {
-                AssistChip(onClick = { provinceMenu = true }, label = { Text(province ?: "Todas las provincias") })
-                DropdownMenu(expanded = provinceMenu, onDismissRequest = { provinceMenu = false }) {
-                    DropdownMenuItem(text = { Text("Todas las provincias") }, onClick = { province = null; provinceMenu = false })
-                    provs.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { province = p; provinceMenu = false }) }
-                }
+        }
+        val provs = communities.flatMap { Spain.communities[it].orEmpty() }
+        if (provs.size > communities.size) {
+            Spacer(Modifier.height(8.dp))
+            Text("Provincia (opcional, puedes marcar varias)", fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = provinces.isEmpty(), onClick = { provinces = emptySet() }, label = { Text("Todas") })
+                provs.forEach { p -> FilterChip(selected = p in provinces, onClick = { provinces = provinces.toggle(p) }, label = { Text(p) }) }
             }
         }
 
-        // ---- Actividad ----
+        // ---- Actividad (varias a la vez) ----
         Spacer(Modifier.height(12.dp))
-        Text("Actividad", fontWeight = FontWeight.Bold)
+        Text("Actividad (puedes marcar varias)", fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = activity == null, onClick = { activity = null }, label = { Text("Todas") })
+            FilterChip(selected = activities.isEmpty(), onClick = { activities = emptySet() }, label = { Text("Todas") })
             Activity.entries.forEach { a ->
-                FilterChip(selected = activity == a.key, onClick = { activity = a.key }, label = { Text("${a.emoji} ${a.label}") })
+                FilterChip(selected = a.key in activities, onClick = { activities = activities.toggle(a.key) }, label = { Text("${a.emoji} ${a.label}") })
             }
         }
 
@@ -402,8 +398,8 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
             Spacer(Modifier.weight(1f))
             Button(onClick = {
                 onApply(initial.copy(
-                    activity = activity,
-                    trailType = trailType,
+                    activities = activities,
+                    trailKinds = kinds,
                     minDistanceKm = dMin.takeIf { it >= 1 },
                     maxDistanceKm = dMax.takeIf { it < 100 },
                     maxDifficulty = maxDiff.toInt().takeIf { it >= 1 },
@@ -411,8 +407,8 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
                     maxHours = maxHours.toInt().takeIf { it >= 1 },
                     onlyCircular = circular,
                     followedOnly = followed,
-                    community = community,
-                    province = province,
+                    communities = communities,
+                    provinces = provinces,
                     near = near,
                     radiusKm = radius.toInt(),
                     // Al elegir un pueblo, se deja de limitar a la parte del mapa que se ve
@@ -423,3 +419,6 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
         Spacer(Modifier.height(24.dp))
     }
 }
+
+/** Añade el valor si no está y lo quita si ya estaba (para los filtros de selección múltiple). */
+private fun Set<String>.toggle(v: String): Set<String> = if (v in this) this - v else this + v

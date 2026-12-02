@@ -142,17 +142,19 @@ data class ProfileUpdate(val bio: String)
 /** Filtros del buscador de Explora. */
 data class SearchQuery(
     val text: String = "",
-    val activity: String? = null,
+    /** Actividades elegidas (vacío = todas) */
+    val activities: Set<String> = emptySet(),
     val minDistanceKm: Int? = null,
     val maxDistanceKm: Int? = null,
     val maxDifficulty: Int? = null,
     val maxElevGainM: Int? = null,
     val maxHours: Int? = null,
     val onlyCircular: Boolean = false,
-    /** "GR", "PR", "SL", "OFICIAL" (cualquiera de los tres) o "USUARIOS"; null = todo */
-    val trailType: String? = null,
-    val community: String? = null,
-    val province: String? = null,
+    /** Tipos elegidos: "GR", "PR", "SL" y/o "USUARIO" (vacío = todos). Se pueden elegir varios a la vez. */
+    val trailKinds: Set<String> = emptySet(),
+    /** Comunidades y provincias elegidas (vacío = toda España). Se pueden elegir varias. */
+    val communities: Set<String> = emptySet(),
+    val provinces: Set<String> = emptySet(),
     /** "Cerca de": pueblo elegido y radio en km */
     val near: Place? = null,
     val radiusKm: Int = 15,
@@ -254,21 +256,22 @@ object Social {
                         ilike("name", t); ilike("ref", t); ilike("town", t); ilike("province", t)
                     }
                 }
-                q.activity?.let { eq("activity", it) }
+                if (q.activities.isNotEmpty()) isIn("activity", q.activities.toList())
                 q.minDistanceKm?.let { gte("distance_m", it * 1000.0) }
                 q.maxDistanceKm?.let { lte("distance_m", it * 1000.0) }
                 q.maxDifficulty?.let { lte("difficulty", it) }
                 q.maxElevGainM?.let { lte("elev_gain_m", it.toDouble()) }
                 q.maxHours?.let { lte("total_time_s", it * 3600L) }
                 if (q.onlyCircular) eq("circular", true)
-                when (q.trailType) {
-                    null -> {}
-                    "OFICIAL" -> neq("source", "user")
-                    "USUARIOS" -> eq("source", "user")
-                    else -> eq("trail_type", q.trailType)
-                }
-                q.community?.let { eq("community", it) }
-                q.province?.let { eq("province", it) }
+                // trail_kind (vista trail_feed): GR, PR, SL o USUARIO
+                if (q.trailKinds.isNotEmpty()) isIn("trail_kind", q.trailKinds.toList())
+                // Zona: provincias elegidas + todas las provincias de las comunidades en las que no se ha elegido ninguna
+                if (q.provinces.isNotEmpty()) {
+                    val todas = q.provinces + q.communities
+                        .filter { c -> Spain.communities[c].orEmpty().none { it in q.provinces } }
+                        .flatMap { Spain.communities[it].orEmpty() }
+                    isIn("province", todas.toList())
+                } else if (q.communities.isNotEmpty()) isIn("community", q.communities.toList())
                 q.near?.let { p ->
                     // Caja alrededor del pueblo: 1° de latitud ≈ 111 km
                     val dLat = q.radiusKm / 111.0
