@@ -184,6 +184,32 @@ fun TrailDetailScreen(
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface),
         ) {
+            // ---- Foto de portada (con su crédito, como exige su licencia) ----
+            t.coverUrl?.let { foto ->
+                item {
+                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                    Column {
+                        AsyncImage(
+                            model = foto,
+                            contentDescription = "Foto de la zona de ${t.name}",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(200.dp),
+                        )
+                        t.coverAttribution?.let { credito ->
+                            Text(
+                                credito,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = t.coverPage != null) { t.coverPage?.let { runCatching { uriHandler.openUri(it) } } }
+                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
             // ---- Cabecera ----
             item {
                 Column(Modifier.padding(14.dp)) {

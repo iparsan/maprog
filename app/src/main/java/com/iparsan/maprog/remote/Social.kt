@@ -66,6 +66,9 @@ data class RemoteTrail(
     val operator: String? = null,
     @SerialName("source_url") val sourceUrl: String? = null,
     val attribution: String? = null,
+    /** Crédito de la foto de portada (autor y licencia) y su página de origen */
+    @SerialName("cover_attribution") val coverAttribution: String? = null,
+    @SerialName("cover_page") val coverPage: String? = null,
 ) {
     val official: Boolean get() = source != "user"
 }

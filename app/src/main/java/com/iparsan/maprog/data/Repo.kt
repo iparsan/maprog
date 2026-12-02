@@ -42,6 +42,9 @@ data class TrailFull(
     val coverUrl: String? = null,
     /** Datos de los senderos homologados (null en las rutas de usuarios) */
     val official: OfficialInfo? = null,
+    /** Crédito de la foto de portada (obligatorio por la licencia de la foto) */
+    val coverAttribution: String? = null,
+    val coverPage: String? = null,
 )
 
 data class OfficialInfo(
@@ -88,6 +91,8 @@ class Repo(private val ctx: Context) {
         distanceM, elevGainM, elevLossM, maxEleM, minEleM, movingTimeS, totalTimeS, circular, true,
         points, wps, clapsCount, commentsCount, trailRank, coverUrl,
         official = if (official) OfficialInfo(trailType, ref, town, province, community, operator, sourceUrl, attribution) else null,
+        coverAttribution = coverAttribution,
+        coverPage = coverPage,
     )
 
     private fun parseIso(s: String): Long = try {

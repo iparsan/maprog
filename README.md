@@ -14,12 +14,6 @@ Ve a **[Releases](../../releases/latest)** y descarga `Maprog.apk` desde el móv
 
 Cada vez que se sube código a `main`, GitHub Actions compila un APK nuevo automáticamente.
 
-### 🍏 iPhone (sin App Store)
-
-Abre **[iparsan.github.io/maprog/ios](https://iparsan.github.io/maprog/ios/)** en **Safari**, pulsa **Compartir → Añadir a pantalla de inicio** y Maprog quedará instalada como una app. Es una *web app* (PWA) con la misma cuenta y las mismas rutas que la versión Android: Explora con filtros y senderos GR/PR/SL, ficha de ruta con perfil de elevación, aplausos, comentarios y seguidores, grabación con GPS y waypoints con foto, seguir ruta con aviso al salirte, rutas y mapas sin conexión, e importar y exportar GPX. El código está en [`docs/ios/`](docs/ios/).
-
-> iOS no deja que una web app use el GPS con la pantalla bloqueada, así que Maprog mantiene la pantalla encendida mientras grabas.
-
 ## ✨ Funciones
 
 La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · Perfil**.
@@ -40,6 +34,12 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Cuentas, perfil, seguir a usuarios, aplausos, comentarios | ✅ | Supabase Auth + RLS |
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
+
+**Novedades de la versión 1.2.5**
+- **Senderos oficiales:** los senderos homologados salen ahora únicamente del producto «Senderos FEDME» del Centro de Descargas del CNIG (IGN): 3.460 etapas completas de GR, PR y SL, sin duplicados (cada una con su identificador oficial), con las altitudes del propio archivo. Se revisa la lista oficial cada semana (altas, cambios y bajas). Ya no se usan senderos de OpenStreetMap. Importador: `supabase/functions/importar-fedme`.
+- **Foto de cada sendero:** foto libre de la zona (paisaje o montaña) tomada junto al trazado, de Wikimedia Commons, con su autor y licencia bajo la foto en la ficha. Buscador de fotos: `supabase/functions/fotos-senderos`.
+
+**Créditos de los datos (desde la 1.2.5):** senderos homologados © FEDME, obtenidos del Centro de Descargas del CNIG (IGN), licencia CC BY 4.0. Fotos de portada de Wikimedia Commons, cada una con su autor y licencia (CC0, dominio público, CC BY o CC BY-SA) indicados en la app.
 
 **Novedades de la versión 1.2.4**
 - **Wikiloc:** arreglada la página en blanco al pulsar «Descarga» pegando el enlace. Cuando el formulario de Wikiloc responde con una página, el navegador la carga tal cual (sin reenviar el formulario) y Maprog recoge el archivo en el paso siguiente.
