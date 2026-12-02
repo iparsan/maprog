@@ -14,6 +14,12 @@ Ve a **[Releases](../../releases/latest)** y descarga `Maprog.apk` desde el móv
 
 Cada vez que se sube código a `main`, GitHub Actions compila un APK nuevo automáticamente.
 
+### 🍏 iPhone (sin App Store)
+
+Abre **[iparsan.github.io/maprog/ios](https://iparsan.github.io/maprog/ios/)** en **Safari**, pulsa **Compartir → Añadir a pantalla de inicio** y Maprog quedará instalada como una app. Es una *web app* (PWA) con la misma cuenta y las mismas rutas que la versión Android: Explora con filtros y senderos GR/PR/SL, ficha de ruta con perfil de elevación, aplausos, comentarios y seguidores, grabación con GPS y waypoints con foto, seguir ruta con aviso al salirte, rutas y mapas sin conexión, e importar y exportar GPX. El código está en [`docs/ios/`](docs/ios/).
+
+> iOS no deja que una web app use el GPS con la pantalla bloqueada, así que Maprog mantiene la pantalla encendida mientras grabas.
+
 ## ✨ Funciones
 
 La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · Perfil**.
