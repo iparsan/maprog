@@ -35,6 +35,14 @@ La app tiene las mismas tres pestañas que Wikiloc: **Explora · Grabar ruta · 
 | Subida automática de rutas grabadas sin cobertura | ✅ | Cola de pendientes |
 | Mapas topográficos | ✅ OpenTopoMap y OpenStreetMap | Teselas libres |
 
+**Novedades de la versión 1.3.0**
+- **Mapas del IGN:** dos capas nuevas en el menú de capas, el **Mapa Topográfico Nacional** («🧭 IGN») y la **foto aérea del PNOA** («📷 Aérea IGN»), junto a OpenStreetMap, OpenTopoMap y Google. Licencia CC BY 4.0 (ign.es / scne.es); los créditos de cada mapa se muestran en una esquina.
+- **Rutas sin conexión:** botón «Descargar para usar sin conexión» en la ficha de cualquier ruta (tuyas, publicadas y senderos homologados). Guarda la ruta en el móvil y descarga el mapa topográfico del IGN de una franja de 1,5 km a cada lado del trazado (zoom 11–16; en rutas muy largas, algo menos de zoom), unos 5–30 MB por ruta.
+- **Descarga automática al pulsar «Seguir ruta»:** si hay conexión, se descarga en ese momento el mapa de la zona, por si se pierde la cobertura a mitad de camino.
+- **Sin conexión, el mapa pasa solo al IGN descargado.** El GPS, la grabación y el aviso de «te has salido de la ruta» ya funcionaban sin internet.
+- **Nuevo diseño:** en la ficha, la foto de la zona arriba con el nombre encima, los datos clave (distancia, desnivel, tiempo) en recuadros, la información del sendero en una tarjeta y el mapa en un recuadro redondeado. En las listas, las rutas con foto se ven en tarjetas grandes con la foto a lo ancho (sin franjas) y los senderos homologados sin el «por».
+- En Perfil → Guardadas se ve cuántos mapas hay descargados y cuánto ocupan, con un botón para borrarlos. Google Maps no se puede descargar (sus condiciones no lo permiten).
+
 **Novedades de la versión 1.2.6**
 - **Fotos de los senderos visibles:** el cargador de imágenes se identifica como «Maprog» (Wikimedia Commons rechazaba con error 403 las peticiones que solo se identificaban como «okhttp»).
 - **Tu posición y los marcadores en su sitio:** el punto azul de tu ubicación y los iconos de salida y meta se dibujaban en la esquina superior izquierda del mapa (OpenStreetMap/Topo); ahora salen donde corresponde.

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.iparsan.maprog.ui.components.OfflineMaps
 import com.iparsan.maprog.MaprogApp
 import com.iparsan.maprog.data.ListEntryEntity
 import com.iparsan.maprog.data.ListEntity
@@ -170,79 +173,120 @@ fun TrailDetailScreen(
         val act = Activity.of(t.activity)
 
         Column(Modifier.fillMaxSize().padding(pad)) {
-        // ---- Mapa (fijo arriba, recortado a su recuadro) ----
-        Box(Modifier.fillMaxWidth().height(300.dp).clipToBounds()) {
-            OsmMap(
-                modifier = Modifier.fillMaxSize(),
-                layer = layer,
-                lines = listOf(trackLine(t.points)),
-                pins = startEndPins(t.points) + waypointPins(t.waypoints),
-                fitTo = t.points,
-            )
-            com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.TopEnd).padding(8.dp))
-        }
+        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface),
         ) {
-            // ---- Foto de portada (con su crédito, como exige su licencia) ----
-            t.coverUrl?.let { foto ->
-                item {
-                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-                    Column {
+            // ---- Portada: foto de la zona con el nombre encima (o el mapa si no hay foto) ----
+            item {
+                Box(Modifier.fillMaxWidth().height(250.dp).clipToBounds()) {
+                    if (t.coverUrl != null) {
                         AsyncImage(
-                            model = foto,
+                            model = t.coverUrl,
                             contentDescription = "Foto de la zona de ${t.name}",
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(200.dp),
+                            modifier = Modifier.fillMaxSize(),
                         )
+                    } else {
+                        OsmMap(
+                            modifier = Modifier.fillMaxSize(),
+                            layer = layer,
+                            lines = listOf(trackLine(t.points)),
+                            pins = startEndPins(t.points) + waypointPins(t.waypoints),
+                            fitTo = t.points,
+                        )
+                        com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    }
+                    if (t.coverUrl != null) {
+                        // Degradado para que el título se lea bien sobre la foto
+                        Box(
+                            Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter).background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f)),
+                                ),
+                            ),
+                        )
+                        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                            t.official?.ref?.let { ref ->
+                                Text(
+                                    "🪧 $ref",
+                                    color = androidx.compose.ui.graphics.Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Text(
+                                t.name,
+                                color = androidx.compose.ui.graphics.Color.White,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 3,
+                            )
+                        }
+                        // Crédito de la foto (obligatorio por su licencia), pequeño y discreto
                         t.coverAttribution?.let { credito ->
                             Text(
                                 credito,
+                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = 1,
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .align(Alignment.TopStart)
+                                    .padding(8.dp)
+                                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
                                     .clickable(enabled = t.coverPage != null) { t.coverPage?.let { runCatching { uriHandler.openUri(it) } } }
-                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
                 }
             }
-            // ---- Cabecera ----
+            // ---- Cabecera: nombre (si no está sobre la foto), etiquetas y datos clave ----
             item {
-                Column(Modifier.padding(14.dp)) {
-                    Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (t.coverUrl == null) {
+                        Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${act.emoji} ${act.label}")
+                        Text("${act.emoji} ${act.label}", style = MaterialTheme.typography.labelLarge)
                         DifficultyChip(t.difficulty)
-                        TrailRankBadge(t.trailRank)
                         if (t.circular) Text("🔁 Circular", style = MaterialTheme.typography.labelMedium)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
+                    // Datos clave en recuadros, como en las apps de rutas
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DatoClave("Distancia", Fmt.km(t.distanceM), Modifier.weight(1f))
+                        DatoClave("Desnivel +", "${t.elevGainM.toInt()} m", Modifier.weight(1f))
+                        DatoClave("Tiempo", Fmt.duration(t.totalTimeS), Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(12.dp))
                     val of = t.official
                     if (of != null) {
-                        // Sendero homologado: tipo, referencia, lugar y procedencia de los datos
+                        // Sendero homologado: tipo, lugar y procedencia de los datos
                         val tipo = when (of.trailType) {
                             "GR" -> "Sendero de Gran Recorrido"
                             "PR" -> "Sendero de Pequeño Recorrido"
                             "SL" -> "Sendero Local"
                             else -> "Sendero homologado"
                         }
-                        Text("🪧 " + listOfNotNull(of.ref, tipo).joinToString(" · "), fontWeight = FontWeight.Bold)
-                        val lugar = listOfNotNull(of.town, of.province, of.community).distinct().joinToString(", ")
-                        if (lugar.isNotBlank()) Text("📍 $lugar", style = MaterialTheme.typography.bodySmall)
-                        of.operator?.let { Text("Gestiona: $it", style = MaterialTheme.typography.bodySmall) }
-                        Text(
-                            of.attribution ?: "© colaboradores de OpenStreetMap",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        of.sourceUrl?.let { url ->
-                            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-                            TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) { Text("Ver origen de los datos") }
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("🪧 " + listOfNotNull(of.ref, tipo).joinToString(" · "), fontWeight = FontWeight.Bold)
+                                val lugar = listOfNotNull(of.town, of.province, of.community).distinct().joinToString(", ")
+                                if (lugar.isNotBlank()) Text("📍 $lugar", style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    of.attribution ?: "Senderos homologados © FEDME",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.clickable(enabled = of.sourceUrl != null) { of.sourceUrl?.let { runCatching { uriHandler.openUri(it) } } },
+                                )
+                            }
                         }
                     } else Row(
                         Modifier.fillMaxWidth().clickable(enabled = t.authorId != null && !mine) { t.authorId?.let(onOpenUser) },
@@ -256,6 +300,26 @@ fun TrailDetailScreen(
                     }
                 }
             }
+            // ---- Mapa de la ruta en un recuadro redondeado (cuando la portada es la foto) ----
+            if (t.coverUrl != null) item {
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(280.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(2.dp),
+                ) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).clipToBounds()) {
+                        OsmMap(
+                            modifier = Modifier.fillMaxSize(),
+                            layer = layer,
+                            lines = listOf(trackLine(t.points)),
+                            pins = startEndPins(t.points) + waypointPins(t.waypoints),
+                            fitTo = t.points,
+                        )
+                        com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             // ---- Acciones ----
             item {
                 Column(Modifier.padding(horizontal = 14.dp)) {
@@ -265,6 +329,8 @@ fun TrailDetailScreen(
                                 busy = true
                                 try {
                                     val id = savedLocalId ?: repo.saveRemote(t).also { savedLocalId = it }
+                                    // Por si se pierde la cobertura a mitad de ruta: se descarga ya el mapa de la zona
+                                    OfflineMaps.download(OfflineMaps.key(id), t.name, t.points)
                                     Recorder.setFollow(FollowTarget(id, t.name, t.points, t.waypoints))
                                     Recorder.setActivity(t.activity)
                                     onFollow()
@@ -276,6 +342,36 @@ fun TrailDetailScreen(
                         enabled = !busy && t.points.size >= 2,
                     ) {
                         Icon(Icons.Filled.Navigation, null); Spacer(Modifier.width(6.dp)); Text("Seguir ruta")
+                    }
+                    // ---- Mapa sin conexión ----
+                    val clave = savedLocalId?.let { OfflineMaps.key(it) }
+                    val descargado = clave != null && OfflineMaps.downloaded.containsKey(clave)
+                    val prog = clave?.let { OfflineMaps.progress[it] }
+                    val online by com.iparsan.maprog.ui.components.Connectivity.online
+                    val mb = remember(t.points) { OfflineMaps.estimatedMb(t.points) }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val id = savedLocalId ?: repo.saveRemote(t).also { savedLocalId = it }
+                                OfflineMaps.download(OfflineMaps.key(id), t.name, t.points)
+                                toast("Descargando el mapa de la ruta (mapa topográfico del IGN)")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !descargado && (prog == null || prog.finished) && online && t.points.size >= 2,
+                    ) {
+                        Icon(if (descargado) Icons.Filled.DownloadDone else Icons.Filled.Download, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when {
+                                descargado -> "Mapa descargado: lista para usar sin conexión"
+                                prog != null && !prog.finished -> "Descargando mapa… ${prog.done * 100 / maxOf(1, prog.total)} %"
+                                prog != null && prog.finished -> "Descarga incompleta: reintentar"
+                                !online -> "Sin conexión: no se puede descargar el mapa"
+                                else -> "Descargar para usar sin conexión (≈ $mb MB)"
+                            },
+                            maxLines = 1, softWrap = false,
+                        )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (t.remoteId != null && t.localId == null) {
@@ -513,4 +609,19 @@ fun ListPickerDialog(trailId: Long, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
     )
+}
+
+/** Recuadro con un dato clave de la ruta (distancia, desnivel, tiempo). */
+@Composable
+private fun DatoClave(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(vertical = 10.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

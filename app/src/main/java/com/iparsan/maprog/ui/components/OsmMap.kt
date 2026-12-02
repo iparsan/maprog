@@ -54,6 +54,8 @@ enum class MapLayer(
 ) {
     TOPO("Topográfico (OpenTopoMap)", "⛰️ Topo", TileSourceFactory.OpenTopo),
     OSM("OpenStreetMap", "🗺️ Callejero", TileSourceFactory.MAPNIK),
+    IGN("Mapa topográfico IGN (se puede descargar)", "🧭 IGN", IgnTopo),
+    IGN_ORTO("Foto aérea IGN (PNOA)", "📷 Aérea IGN", IgnOrto),
     GOOGLE("Google Maps", "🌐 Google", null, GoogleMap.MAP_TYPE_NORMAL),
     GOOGLE_SAT("Google Satélite", "🛰️ Satélite", null, GoogleMap.MAP_TYPE_HYBRID),
     GOOGLE_TERRAIN("Google Relieve", "🏔️ Relieve", null, GoogleMap.MAP_TYPE_TERRAIN);
@@ -127,6 +129,10 @@ fun OsmMap(
     onMapReady: ((MapView) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    // Sin conexión se usa el mapa del IGN, que es el que Maprog descarga para las rutas
+    val online by Connectivity.online
+    @Suppress("NAME_SHADOWING")
+    val layer = if (!online && layer != MapLayer.IGN) MapLayer.IGN else layer
     if (layer.isGoogle && GoogleMaps.available(context)) {
         GoogleMapView(
             modifier = modifier,
@@ -180,6 +186,8 @@ private fun OsmdroidMap(
             controller.setZoom(initialZoom)
             controller.setCenter(initialCenter)
             overlays.add(ScaleBarOverlay(this).apply { setAlignBottom(true); setCentred(false) })
+            // Créditos del mapa (obligatorios: IGN «CC BY 4.0 ign.es», OpenStreetMap…)
+            overlays.add(org.osmdroid.views.overlay.CopyrightOverlay(context).apply { setAlignRight(true) })
         }
     }
 

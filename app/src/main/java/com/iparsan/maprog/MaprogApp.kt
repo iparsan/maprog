@@ -20,10 +20,14 @@ class MaprogApp : Application(), ImageLoaderFactory {
             userAgentValue = "Maprog/${BuildConfig.VERSION_NAME} (com.iparsan.maprog)"
             osmdroidBasePath = filesDir
             osmdroidTileCache = cacheDir.resolve("tiles")
-            tileFileSystemCacheMaxBytes = 300L * 1024 * 1024 // caché de mapas de 300 MB para usar sin conexión
+            // Caché de mapas: también guarda los mapas descargados para usar sin conexión
+            tileFileSystemCacheMaxBytes = 1500L * 1024 * 1024
+            tileFileSystemCacheTrimBytes = 1200L * 1024 * 1024
         }
         repo = Repo(this)
-        MapPrefs.init(this) // capa de mapa elegida (OpenStreetMap, Topo o Google)
+        MapPrefs.init(this) // capa de mapa elegida (OpenStreetMap, Topo, IGN o Google)
+        com.iparsan.maprog.ui.components.Connectivity.init(this)
+        com.iparsan.maprog.ui.components.OfflineMaps.init(this)
         RecordingService.createChannel(this)
     }
 

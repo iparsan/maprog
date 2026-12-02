@@ -25,8 +25,8 @@ android {
         applicationId = "com.iparsan.maprog"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.2.6"
+        versionCode = 10
+        versionName = "1.3.0"
         buildConfigField("String", "SUPABASE_URL", "\"${cfg("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${cfg("SUPABASE_ANON_KEY")}\"")
         // Clave de Google Maps (Maps SDK for Android). Sin clave, la app solo ofrece los mapas de OpenStreetMap.

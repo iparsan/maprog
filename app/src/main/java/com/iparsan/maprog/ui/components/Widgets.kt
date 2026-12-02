@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -154,33 +155,67 @@ fun TrailCard(
     onClick: () -> Unit,
 ) {
     val act = Activity.of(activity)
+    // Senderos homologados: la línea ya empieza por «🪧 GR 3 · …», sin «por»
+    val linea = listOfNotNull(author?.let { if (it.startsWith("🪧")) it else "por $it" }, subtitle).joinToString(" · ")
     Card(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clickable(onClick = onClick),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(2.dp),
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (coverUrl != null) AsyncImage(model = coverUrl, contentDescription = null, modifier = Modifier.size(64.dp))
-                else Text(act.emoji, fontSize = 28.sp)
+        if (coverUrl != null) {
+            // Con foto: foto grande arriba (recortada para llenar el ancho, sin franjas) y los datos debajo
+            Box(Modifier.fillMaxWidth().height(150.dp)) {
+                AsyncImage(
+                    model = coverUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DifficultyChip(difficulty)
+                    if (claps != null && claps > 0) Text(
+                        "👏 $claps", fontSize = 12.sp, color = Color.White,
+                        modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Text(name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    "${act.label} · ${Fmt.km(distanceM)} · ↗ ${elevGainM.toInt()} m",
+                    "${act.emoji} ${act.label}   📏 ${Fmt.km(distanceM)}   ↗ ${elevGainM.toInt()} m",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DifficultyChip(difficulty)
-                    if (trailRank != null) TrailRankBadge(trailRank)
-                    if (claps != null && claps > 0) Text("👏 $claps", fontSize = 12.sp)
+                if (linea.isNotBlank()) Text(
+                    linea, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            // Sin foto: tarjeta compacta con el icono de la actividad
+            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Text(act.emoji, fontSize = 28.sp) }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${act.label} · ${Fmt.km(distanceM)} · ↗ ${elevGainM.toInt()} m",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DifficultyChip(difficulty)
+                        if (trailRank != null && !(author?.startsWith("🪧") ?: false)) TrailRankBadge(trailRank)
+                        if (claps != null && claps > 0) Text("👏 $claps", fontSize = 12.sp)
+                    }
+                    if (linea.isNotBlank()) Text(linea, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                val line = listOfNotNull(author?.let { "por $it" }, subtitle).joinToString(" · ")
-                if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

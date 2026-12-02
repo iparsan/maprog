@@ -167,7 +167,21 @@ fun ProfileScreen(
                         items(myTrails, key = { it.id }) { t -> LocalCard(t, onOpenLocal) }
                     }
                     1 -> {
-                        if (saved.isEmpty()) item { Empty("No tienes rutas guardadas", "En la ficha de una ruta de Explora pulsa «Guardar» para tenerla sin conexión.") }
+                        // Mapas descargados para usar sin conexión (mapa topográfico del IGN)
+                        val mapas = com.iparsan.maprog.ui.components.OfflineMaps.downloaded
+                        if (mapas.isNotEmpty()) item {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "🧭 Mapas sin conexión: ${mapas.size} rutas · ${com.iparsan.maprog.ui.components.OfflineMaps.totalBytes() / 1_000_000} MB",
+                                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                                )
+                                TextButton(onClick = {
+                                    com.iparsan.maprog.ui.components.OfflineMaps.deleteAll()
+                                    Toast.makeText(ctx, "Mapas descargados borrados (las rutas siguen guardadas)", Toast.LENGTH_SHORT).show()
+                                }) { Text("Borrar mapas") }
+                            }
+                        }
+                        if (saved.isEmpty()) item { Empty("No tienes rutas guardadas", "En la ficha de una ruta pulsa «Descargar para usar sin conexión» o «Seguir ruta».") }
                         items(saved, key = { it.id }) { t -> LocalCard(t, onOpenLocal) }
                     }
                     2 -> {
@@ -192,7 +206,7 @@ fun ProfileScreen(
                 }
                 item {
                     Text(
-                        "Maprog ${BuildConfig.VERSION_NAME} · software libre (GPL-3.0) · Mapas © colaboradores de OpenStreetMap",
+                        "Maprog ${BuildConfig.VERSION_NAME} · software libre (GPL-3.0) · Mapas © colaboradores de OpenStreetMap, OpenTopoMap (CC BY-SA), IGN (CC BY 4.0 ign.es), Google · Senderos © FEDME (CNIG, CC BY 4.0)",
                         Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
