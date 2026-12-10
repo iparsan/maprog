@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maprog · Rutas al aire libre, libres y gratis</title>
+<meta name="description" content="Maprog es una app libre y gratuita para descubrir, grabar, seguir y compartir rutas de senderismo, bici y montaña. Para Android y iPhone.">
+<meta name="theme-color" content="#1B5E20">
+<meta property="og:title" content="Maprog">
+<meta property="og:description" content="Descubre, graba, sigue y comparte rutas al aire libre. App libre y gratuita para Android y iPhone.">
+<meta property="og:image" content="https://maprog.iparsan.qd.je/ios/icons/icon-512.png">
+<link rel="icon" type="image/png" href="ios/icons/icon-192.png">
+<link rel="apple-touch-icon" href="ios/icons/apple-touch-icon.png">
+<style>
+:root{--gd:#123D16;--g:#1B5E20;--g2:#2E7D32;--gl:#E8F5E9;--o:#FF5722;--tx:#17231A;--mut:#5C6B61;--line:#DDE5DE;--bg:#F7F9F6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);background:var(--bg)}
+a{color:var(--g2)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+/* Cabecera */
+.hero{position:relative;overflow:hidden;color:#fff;background:linear-gradient(160deg,var(--gd) 0%,var(--g) 55%,var(--g2) 100%)}
+.hero svg.topo{position:absolute;inset:0;width:100%;height:100%;opacity:.13;pointer-events:none}
+nav.bar{position:relative;display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+nav.bar .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:20px}
+nav.bar .brand img{width:34px;height:34px;border-radius:9px}
+nav.bar .links a{color:#fff;opacity:.85;text-decoration:none;margin-left:22px;font-size:15px}
+nav.bar .links a:hover{opacity:1}
+.hero-in{position:relative;display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:46px 0 84px}
+.hero h1{font-size:clamp(38px,6vw,62px);line-height:1.04;margin:0 0 18px;letter-spacing:-1px}
+.hero h1 span{color:#FFB199}
+.hero p.lead{font-size:20px;opacity:.92;margin:0 0 30px;max-width:520px}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 20px;border-radius:14px;font-weight:650;text-decoration:none;font-size:16px;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.18)}
+.btn.pri{background:var(--o);color:#fff}
+.btn.sec{background:#fff;color:var(--g)}
+.btn.ghost{color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+.btn small{display:block;font-weight:500;font-size:12px;opacity:.85}
+.meta{margin-top:18px;font-size:14px;opacity:.8}
+/* Móvil dibujado */
+.phone{justify-self:center;width:250px;height:500px;border-radius:38px;background:#0d0d0d;padding:11px;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.screen{width:100%;height:100%;border-radius:28px;overflow:hidden;background:#EEF2EA;position:relative;display:flex;flex-direction:column}
+.screen .sbar{height:44px;background:var(--g);color:#fff;font-weight:700;display:flex;align-items:flex-end;padding:0 14px 8px;font-size:15px}
+.screen .map{flex:1;position:relative}
+.screen .map svg{position:absolute;inset:0;width:100%;height:100%}
+.screen .card{position:absolute;left:10px;right:10px;bottom:62px;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:12px;color:var(--tx)}
+.screen .card b{display:block;font-size:13px;margin-bottom:4px}
+.screen .card .st{display:flex;gap:10px;color:var(--mut)}
+.screen .tabs{height:52px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;font-size:10px;color:var(--mut)}
+.screen .tabs i{font-style:normal;display:block;text-align:center;font-size:17px}
+.screen .tabs .rec i{width:28px;height:28px;border-radius:50%;background:#D32F2F;color:#fff;font-size:11px;line-height:28px;margin:0 auto}
+/* Secciones */
+section{padding:80px 0}
+h2{font-size:clamp(28px,4vw,38px);margin:0 0 12px;letter-spacing:-.5px}
+.sub{color:var(--mut);font-size:18px;margin:0 0 42px;max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.f{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
+.f .ic{width:46px;height:46px;border-radius:12px;background:var(--gl);display:flex;align-items:center;justify-content:center;font-size:23px;margin-bottom:14px}
+.f h3{margin:0 0 6px;font-size:18px}
+.f p{margin:0;color:var(--mut);font-size:15.5px}
+.dl{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.box{border:1px solid var(--line);border-radius:20px;padding:30px;background:var(--bg)}
+.box h3{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:22px}
+.box ol{margin:0 0 22px;padding-left:22px;color:var(--mut)}
+.box ol li{margin-bottom:6px}
+.box ol b{color:var(--tx)}
+.box .btn{font-size:15px}
+.open{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center}
+.open ul{margin:0;padding:0;list-style:none}
+.open li{padding:10px 0;border-bottom:1px solid var(--line);color:var(--mut)}
+.open li b{color:var(--tx)}
+.tech{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.tech span{background:var(--gl);color:var(--g);font-size:13.5px;font-weight:600;padding:6px 11px;border-radius:999px}
+.code{background:var(--gd);color:#D8F0DA;border-radius:18px;padding:24px;font:14px/1.7 ui-monospace,Menlo,Consolas,monospace}
+.code .c{color:#8FBF94}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:#fff;border:1px solid var(--line);border-radius:18px;margin-top:-46px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.facts div{padding:20px 22px;border-right:1px solid var(--line)}
+.facts div:last-child{border-right:0}
+.facts small{display:block;color:var(--mut);font-size:13px}
+.facts b{font-size:19px}
+.log{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.log .box ul{margin:0;padding-left:20px;color:var(--mut)}
+.log .box li{margin-bottom:8px}
+.log .box li b{color:var(--tx)}
+.tag{display:inline-block;background:var(--o);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-left:6px;vertical-align:middle}
+table.perm{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+table.perm td{padding:14px 18px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15.5px}
+table.perm tr:last-child td{border-bottom:0}
+table.perm td:first-child{font-weight:650;width:34%}
+table.perm td:last-child{color:var(--mut)}
+details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:10px}
+details summary{cursor:pointer;font-weight:650;list-style:none}
+details summary::after{content:"+";float:right;color:var(--g2);font-size:20px;line-height:1}
+details[open] summary::after{content:"−"}
+details p{margin:10px 0 0;color:var(--mut)}
+.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media (max-width:860px){.facts{grid-template-columns:1fr 1fr}.facts div:nth-child(2){border-right:0}.facts div:nth-child(-n+2){border-bottom:1px solid var(--line)}.log{grid-template-columns:1fr}.facts b{font-size:16px}.facts div{padding:14px 16px}}
+footer{background:var(--gd);color:#C9DECB;padding:40px 0;font-size:14px}
+footer .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+footer a{color:#fff}
+footer p{margin:4px 0}
+@media (max-width:860px){
+  .hero-in,.open,.two{grid-template-columns:1fr}
+  .phone{display:none}
+  .grid{grid-template-columns:1fr 1fr}
+  nav.bar .links{display:none}
+  section{padding:60px 0}
+}
+@media (max-width:560px){.grid{grid-template-columns:1fr}.hero-in{padding:26px 0 60px}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <svg class="topo" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="#fff" stroke-width="1.4">
+      <path d="M-20 420 C120 360 220 470 360 400 S600 300 820 360"/>
+      <path d="M-20 380 C130 320 230 430 370 360 S610 260 820 320"/>
+      <path d="M-20 340 C140 280 240 390 380 320 S620 220 820 280"/>
+      <path d="M-20 300 C150 240 250 350 390 280 S630 180 820 240"/>
+      <path d="M-20 260 C160 200 260 310 400 240 S640 140 820 200"/>
+      <path d="M-20 220 C170 160 270 270 410 200 S650 100 820 160"/>
+      <path d="M-20 180 C180 120 280 230 420 160 S660 60 820 120"/>
+      <path d="M-20 140 C190 80 290 190 430 120 S670 20 820 80"/>
+      <path d="M-20 460 C110 400 210 510 350 440 S590 340 820 400"/>
+      <path d="M-20 500 C100 440 200 550 340 480 S580 380 820 440"/>
+      <path d="M-20 540 C90 480 190 590 330 520 S570 420 820 480"/>
+    </g>
+  </svg>
+  <div class="wrap">
+    <nav class="bar">
+      <a class="brand" href="#"><img src="ios/icons/icon-192.png" alt="">Maprog</a>
+      <div class="links">
+        <a href="#funciones">Funciones</a>
+        <a href="#descargar">Descargar</a>
+        <a href="#preguntas">Preguntas</a>
+        <a href="#codigo">Código abierto</a>
+      </div>
+    </nav>
+    <div class="hero-in">
+      <div>
+        <h1>Tus rutas,<br><span>sin pagar nada.</span></h1>
+        <p class="lead">Descubre, graba, sigue y comparte rutas de senderismo, bici, carrera y montaña. Con los senderos homologados de toda España y mapas que funcionan sin cobertura.</p>
+        <div class="btns">
+          <a class="btn pri" href="https://github.com/iparsan/maprog/releases/latest/download/Maprog.apk">⬇ <span>Descargar para Android<small>Archivo APK · Android 8.0 o superior</small></span></a>
+          <a class="btn sec" href="ios/">📱 <span>Abrir en iPhone<small>Versión web, sin App Store</small></span></a>
+        </div>
+        <p class="meta">Gratis · Sin anuncios · Código abierto (GPL-3.0)</p>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="sbar">Explora</div>
+          <div class="map">
+            <svg viewBox="0 0 228 340" preserveAspectRatio="xMidYMid slice">
+              <rect width="228" height="340" fill="#E7EEDD"/>
+              <g fill="none" stroke="#C9D7B8" stroke-width="1.2">
+                <path d="M-10 60 C60 30 120 90 240 50"/><path d="M-10 100 C70 70 130 130 240 90"/>
+                <path d="M-10 140 C80 110 140 170 240 130"/><path d="M-10 180 C90 150 150 210 240 170"/>
+                <path d="M-10 220 C100 190 160 250 240 210"/><path d="M-10 260 C110 230 170 290 240 250"/>
+              </g>
+              <path d="M150 -10 C140 60 175 110 160 180 S120 290 135 350" stroke="#9FC8E8" stroke-width="7" fill="none"/>
+              <path d="M40 250 C60 200 50 160 90 130 S150 110 170 70 S190 40 200 30" stroke="#FF5722" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+              <circle cx="40" cy="250" r="7" fill="#2E7D32" stroke="#fff" stroke-width="2.5"/>
+              <circle cx="200" cy="30" r="7" fill="#D32F2F" stroke="#fff" stroke-width="2.5"/>
+              <circle cx="92" cy="128" r="6" fill="#1E88E5" stroke="#fff" stroke-width="3"/>
+            </svg>
+            <div class="card"><b>PR-GR 240 · Sendero del río</b><div class="st"><span>12,4 km</span><span>↗ 540 m</span><span>4 h 10 min</span></div></div>
+          </div>
+          <div class="tabs"><span><i>🧭</i>Explora</span><span class="rec"><i>●</i>Grabar</span><span><i>👤</i>Perfil</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+  <div class="facts">
+    <div><small>Versión</small><b id="ver">1.3.3</b></div>
+    <div><small>Descarga</small><b id="size">Maprog.apk · 15 MB</b></div>
+    <div><small>Requisitos</small><b>Android 8.0+ · iPhone</b></div>
+    <div><small>Precio</small><b>Gratis · GPL-3.0</b></div>
+  </div>
+</div>
+<section id="funciones">
+  <div class="wrap">
+    <h2>Todo lo que necesitas en el monte</h2>
+    <p class="sub">Tres pestañas, Explora, Grabar ruta y Perfil, con las funciones que esperas de una app de rutas.</p>
+    <div class="grid">
+      <div class="f"><div class="ic">🔎</div><h3>Explora rutas</h3><p>Busca en lista o en mapa, con filtros por actividad, distancia, desnivel, dificultad, provincia o cerca de un pueblo.</p></div>
+      <div class="f"><div class="ic">🪧</div><h3>Senderos homologados</h3><p>Más de 3.400 etapas oficiales de GR, PR y SL de toda España, con foto de la zona y su ficha completa.</p></div>
+      <div class="f"><div class="ic">⏺️</div><h3>Graba con GPS</h3><p>Tiempo, distancia, desnivel, velocidad y altitud en segundo plano. Añade waypoints con foto mientras caminas.</p></div>
+      <div class="f"><div class="ic">🧭</div><h3>Sigue una ruta</h3><p>El móvil vibra si te sales más de 40 m del trazado y te avisa al llegar a cada punto de interés.</p></div>
+      <div class="f"><div class="ic">📴</div><h3>Sin cobertura</h3><p>Descarga la ruta y el mapa topográfico del IGN de la zona. El GPS y los avisos siguen funcionando sin internet.</p></div>
+      <div class="f"><div class="ic">🗺️</div><h3>Mapas para elegir</h3><p>OpenStreetMap, OpenTopoMap, el Mapa Topográfico Nacional y la foto aérea del IGN.</p></div>
+      <div class="f"><div class="ic">📂</div><h3>Importa tus rutas</h3><p>Archivos GPX o el enlace de una ruta de otra web: descargas el GPX con tu cuenta y Maprog lo importa. También exporta a GPX.</p></div>
+      <div class="f"><div class="ic">👥</div><h3>Parte social</h3><p>Crea tu perfil, publica rutas, sigue a otros usuarios, comenta y da aplausos.</p></div>
+      <div class="f"><div class="ic">📋</div><h3>Listas y guardadas</h3><p>Organiza tus rutas en listas y tenlas siempre en el móvil, aunque no haya conexión.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="descargar" class="dl">
+  <div class="wrap">
+    <h2>Instálala en tu móvil</h2>
+    <p class="sub">Maprog no está en las tiendas de apps. Se instala directamente desde aquí, gratis.</p>
+    <div class="two">
+      <div class="box">
+        <h3>🤖 Android</h3>
+        <ol>
+          <li>Pulsa <b>Descargar APK</b> desde el móvil.</li>
+          <li>Abre el archivo <b>Maprog.apk</b> que se ha descargado.</li>
+          <li>Si Android lo pide, permite <b>instalar apps de origen desconocido</b>.</li>
+          <li>Pulsa <b>Instalar</b>. Necesitas Android 8.0 o superior.</li>
+        </ol>
+        <a class="btn pri" href="https://github.com/iparsan/maprog/releases/latest/download/Maprog.apk">⬇ Descargar APK</a>
+      </div>
+      <div class="box">
+        <h3>📱 iPhone</h3>
+        <ol>
+          <li>Abre la versión web <b>en Safari</b>.</li>
+          <li>Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li>
+          <li>Elige <b>Añadir a pantalla de inicio</b>.</li>
+          <li>Maprog aparecerá como una app más, a pantalla completa.</li>
+        </ol>
+        <a class="btn pri" href="ios/">Abrir la versión web</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="novedades">
+  <div class="wrap">
+    <h2>Novedades</h2>
+    <p class="sub">Cada vez que se sube código nuevo, GitHub compila un APK nuevo y el botón de descarga lleva siempre a la última versión.</p>
+    <div class="log">
+      <div class="box">
+        <h3>Versión 1.3.3 <span class="tag">Actual</span></h3>
+        <ul>
+          <li><b>Mapa más limpio:</b> botones + y − redondeados, créditos legibles sobre cualquier mapa y escala arriba a la izquierda.</li>
+          <li><b>Filtros de selección múltiple</b> (1.3.1): varios tipos de ruta, comunidades, provincias y actividades a la vez.</li>
+          <li><b>Fotos para todos los senderos:</b> si no hay foto de paisaje, se usa la del pueblo de salida, con su autor y licencia.</li>
+          <li><b>GPX compartidos:</b> acepta archivos GPX desde cualquier app (Descargas, WhatsApp…).</li>
+          <li><b>Importar desde un enlace:</b> pega o comparte el enlace de una ruta, descarga su GPX con tu cuenta y Maprog lo importa.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Versión 1.3.0</h3>
+        <ul>
+          <li><b>Mapas del IGN:</b> Mapa Topográfico Nacional y foto aérea del PNOA.</li>
+          <li><b>Rutas sin conexión:</b> guarda la ruta y el mapa de 1,5 km a cada lado del trazado (5–30 MB por ruta).</li>
+          <li><b>Descarga automática</b> del mapa al pulsar «Seguir ruta».</li>
+          <li><b>Nuevo diseño</b> de la ficha y de las listas de rutas.</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:22px"><a href="https://github.com/iparsan/maprog#-funciones">Ver el historial completo de versiones →</a></p>
+  </div>
+</section>
+
+<section id="permisos" class="alt">
+  <div class="wrap">
+    <h2>Permisos y privacidad</h2>
+    <p class="sub">Maprog solo pide lo que necesita para grabar y seguir rutas. No tiene anuncios ni rastreadores, y no usa servicios de Google para el GPS.</p>
+    <table class="perm">
+      <tr><td>📍 Ubicación precisa</td><td>Para grabar la ruta con el GPS y saber si te sales del trazado. También en segundo plano, con la pantalla apagada, mientras grabas.</td></tr>
+      <tr><td>🔔 Notificaciones</td><td>Muestra la grabación en curso y los avisos de la ruta que sigues.</td></tr>
+      <tr><td>📳 Vibración</td><td>Para avisarte sin mirar el móvil cuando te sales de la ruta o llegas a un waypoint.</td></tr>
+      <tr><td>🌐 Internet</td><td>Para cargar mapas, buscar rutas y publicar las tuyas. Sin conexión, la app sigue grabando.</td></tr>
+      <tr><td>📷 Cámara</td><td>Solo cuando tú decides hacer una foto para un waypoint. Usa la cámara del sistema.</td></tr>
+      <tr><td>👤 Cuenta (opcional)</td><td>Solo hace falta para publicar rutas, comentar y seguir a otros. Sin cuenta puedes grabar, seguir rutas y usar GPX. Nadie más puede editar tus rutas, fotos ni comentarios.</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="preguntas">
+  <div class="wrap">
+    <h2>Preguntas frecuentes</h2>
+    <p class="sub">Lo que más se pregunta antes de instalarla.</p>
+    <details><summary>¿Es gratis de verdad?</summary><p>Sí. Maprog es gratis, sin anuncios ni versión de pago. Es software libre con licencia GPL-3.0.</p></details>
+    <details><summary>¿Por qué no está en Google Play ni en la App Store?</summary><p>Es un proyecto de clase. En Android se instala con el archivo APK de esta página. En iPhone se usa la versión web y se añade a la pantalla de inicio desde Safari.</p></details>
+    <details><summary>Android dice que el archivo puede ser peligroso. ¿Es seguro?</summary><p>Android avisa con cualquier app que no viene de Google Play. El APK se compila automáticamente en GitHub a partir del código público, así que cualquiera puede revisar qué hace.</p></details>
+    <details><summary>¿Funciona sin cobertura?</summary><p>Sí. El GPS, la grabación y los avisos de «te has salido de la ruta» funcionan sin internet. Para ver el mapa sin conexión, descarga antes la ruta desde su ficha.</p></details>
+    <details><summary>¿Gasta mucha batería?</summary><p>Grabar con GPS siempre consume batería. Maprog usa el GPS del propio móvil, sin servicios extra. En rutas largas conviene llevar una batería externa.</p></details>
+    <details><summary>¿Puedo usar mis rutas de otras apps?</summary><p>Sí. Maprog importa y exporta archivos GPX, el formato estándar que usan casi todas las apps de rutas y los relojes GPS. También puedes pegar el enlace de una ruta publicada en otra web: Maprog abre su página, descargas el GPX con tu cuenta y se importa solo. Desde otra app, pulsa «Compartir» en la ruta y elige Maprog.</p></details>
+    <details><summary>¿Qué no incluye?</summary><p>No tiene identificador de cimas con realidad aumentada, planificador automático de rutas, seguimiento en directo ni envío a relojes Garmin.</p></details>
+    <details><summary>¿Los datos de los senderos son oficiales?</summary><p>Los senderos homologados salen del producto «Senderos FEDME» del Centro de Descargas del CNIG (IGN) y se revisan cada semana. Aun así, comprueba siempre la señalización y la información oficial antes de salir.</p></details>
+  </div>
+</section>
+
+<section id="codigo">
+  <div class="wrap open">
+    <div>
+      <h2>Libre y de código abierto</h2>
+      <p class="sub" style="margin-bottom:24px">Maprog es un proyecto de clase hecho desde cero. Todo el código está publicado: puedes estudiarlo, cambiarlo y compartirlo.</p>
+      <ul>
+        <li><b>Licencia GPL-3.0.</b> Tus versiones también tienen que ser libres.</li>
+        <li><b>Sin anuncios ni rastreo.</b> Los mapas por defecto son libres.</li>
+        <li><b>Tus datos protegidos.</b> Solo tú puedes editar tus rutas, tus fotos y tus comentarios.</li>
+      </ul>
+      <div class="tech"><span>Kotlin</span><span>Jetpack Compose</span><span>Room</span><span>osmdroid</span><span>Supabase</span><span>Leaflet</span><span>GitHub Actions</span></div>
+      <p style="margin-top:28px"><a class="btn sec" style="border:1.5px solid var(--line)" href="https://github.com/iparsan/maprog">Ver el código en GitHub →</a></p>
+    </div>
+    <div class="code" aria-label="Ejemplo de cómo compilar Maprog">
+      <span class="c"># Compílala tú mismo</span><br>
+      git clone https://github.com/iparsan/maprog<br>
+      cd maprog<br>
+      ./gradlew assembleDebug<br><br>
+      <span class="c"># Cada cambio en main genera</span><br>
+      <span class="c"># un APK nuevo automáticamente</span>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>
+      <p><b style="color:#fff">Maprog</b> · Hecho por Iván Parrado (<a href="https://github.com/iparsan">@iparsan</a>), 2026</p>
+      <p>Contacto: <a href="mailto:ceo@iparsan.qd.je">ceo@iparsan.qd.je</a></p>
+    </div>
+    <div style="max-width:520px">
+      <p>Mapas © colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC-BY-SA) e IGN (CC BY 4.0). Senderos © FEDME, del Centro de Descargas del CNIG.</p>
+      <p>Maprog es un proyecto educativo independiente.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+fetch("https://api.github.com/repos/iparsan/maprog/releases/latest").then(r=>r.ok?r.json():null).then(d=>{
+  if(!d)return;var a=(d.assets||[]).find(x=>x.name==="Maprog.apk");
+  if(a){document.getElementById("size").textContent="Maprog.apk · "+Math.round(a.size/1048576)+" MB";}
+  var f=new Date(d.published_at);if(!isNaN(f)){document.querySelectorAll(".meta").forEach(m=>m.textContent+=" · Actualizada el "+f.toLocaleDateString("es-ES"));}
+}).catch(()=>{});
+</script>
+</body>
+</html>

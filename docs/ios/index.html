@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1B5E20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Maprog">
+<meta name="description" content="Maprog: descubre, graba, sigue y comparte rutas al aire libre. Versión web para iPhone.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<title>Maprog</title>
+<style>
+:root{
+  --g:#2E7D32;--gd:#1B5E20;--gl:#E8F5E9;--o:#FF5722;--o2:#FF7043;--bg:#F4F6F4;--card:#fff;--tx:#1B2B1C;--mut:#64706A;--line:#E1E6E2;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1411;--card:#1A211C;--tx:#E6EEE7;--mut:#94A39A;--line:#2A342D;--gl:#1E2E21}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--g)}
+.hidden{display:none!important}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.screen{position:absolute;inset:0 0 calc(56px + var(--sb)) 0;display:none;flex-direction:column;overflow:hidden}
+.screen.on{display:flex}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+header.top{padding:calc(var(--st) + 10px) 14px 10px;background:var(--gd);color:#fff;flex-shrink:0}
+header.top h1{margin:0;font-size:22px;letter-spacing:.2px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;height:calc(56px + var(--sb));padding-bottom:var(--sb);display:flex;background:var(--card);border-top:1px solid var(--line);z-index:900}
+nav.tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--mut)}
+nav.tabs button .i{font-size:22px;line-height:1}
+nav.tabs button.on{color:var(--g);font-weight:600}
+nav.tabs button.rec .i{width:34px;height:34px;border-radius:50%;background:#D32F2F;display:flex;align-items:center;justify-content:center;font-size:16px;color:#fff}
+/* Explora */
+.search{display:flex;gap:8px;margin-top:8px}
+.search input{flex:1;border:0;border-radius:10px;padding:9px 12px;background:#fff;color:#1B2B1C;min-width:0}
+.search button{border:0;border-radius:10px;padding:0 12px;background:rgba(255,255,255,.18);color:#fff;font-size:18px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;flex-shrink:0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:6px 12px;white-space:nowrap;font-size:13px}
+.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.leaflet-touch .leaflet-control-zoom{border:0!important;background:none;box-shadow:none}
+.leaflet-touch .leaflet-control-zoom a{width:40px;height:40px;line-height:40px;font-size:22px;border-radius:12px!important;border:0;margin-top:8px;background:var(--card);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.leaflet-touch .leaflet-control-layers{border:0!important;border-radius:12px!important;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.leaflet-control-attribution{background:rgba(0,0,0,.45)!important;color:#fff!important;border-radius:6px 0 0 0;font-size:10px!important}
+.leaflet-control-attribution a{color:#fff!important}
+.leaflet-control-scale-line{background:rgba(255,255,255,.7);border-color:#333;font-weight:600}
+.chips.wrapc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.dcover{position:relative;height:190px;overflow:hidden;background:var(--gl)}
+.dcover img{width:100%;height:100%;object-fit:cover;display:block}
+.dcap{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 10px;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff;font-size:19px}
+.credit{font-size:11px;color:var(--mut);padding:4px 14px 0}
+.credit a{color:var(--mut)}
+.bar{display:flex;align-items:center;gap:8px;padding:0 12px 8px;font-size:13px;color:var(--mut);flex-shrink:0}
+.bar select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 6px;font-size:13px}
+.seg{margin-left:auto;display:flex;border:1px solid var(--g);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:4px 12px;font-size:13px;color:var(--g)}
+.seg button.on{background:var(--g);color:#fff}
+.list{padding:0 12px 16px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid var(--line)}
+.trail{display:flex;gap:10px;align-items:flex-start}
+.trail .em{font-size:26px;width:40px;height:40px;border-radius:10px;background:var(--gl);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.trail .cov{width:64px;height:64px;border-radius:10px;object-fit:cover;flex-shrink:0;background:var(--gl)}
+.trail .t{font-weight:600;font-size:15px}
+.trail .s{font-size:12px;color:var(--mut);margin-top:1px}
+.trail .m{font-size:12.5px;margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.rank{margin-left:auto;flex-shrink:0;text-align:center;font-size:10px;color:var(--mut)}
+.rank b{display:block;font-size:16px;color:var(--g)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;background:#FFF3E0;color:#E65100;margin-right:4px}
+.badge.GR{background:#FFEBEE;color:#C62828}.badge.PR{background:#FFFDE7;color:#9E7A00}.badge.SL{background:#E8F5E9;color:#2E7D32}
+.empty{text-align:center;color:var(--mut);padding:40px 20px}
+.mapwrap{flex:1;position:relative}
+.mapwrap .map{position:absolute;inset:0}
+.floatbtn{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:10px;border:0;border-radius:20px;padding:8px 16px;background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600;color:var(--g)}
+.locbtn{position:absolute;z-index:500;right:10px;bottom:16px;width:44px;height:44px;border-radius:50%;border:0;background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:20px}
+/* Hojas y páginas */
+.page{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s ease}
+.page.on{transform:none}
+.page header{padding:calc(var(--st) + 6px) 8px 8px;background:var(--gd);color:#fff;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.page header .back{border:0;background:none;color:#fff;font-size:26px;width:40px;height:40px}
+.page header .ttl{font-weight:600;font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page .body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(20px + var(--sb))}
+.dmap{height:42vh;min-height:240px;position:relative}
+.sec{padding:12px 14px}
+.sec h3{margin:0 0 8px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.stat b{display:block;font-size:16px}
+.stat span{font-size:11px;color:var(--mut)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:10px 14px;background:var(--g);color:#fff;font-weight:600}
+.btn.sec2{background:var(--card);color:var(--g);border:1px solid var(--g)}
+.btn.red{background:#D32F2F}
+.btn.o{background:var(--o)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+canvas.elev{width:100%;height:140px;display:block;background:var(--card);border-radius:10px;border:1px solid var(--line);touch-action:none}
+.cm{border-bottom:1px solid var(--line);padding:8px 0;font-size:14px}
+.cm b{font-size:13px}.cm small{color:var(--mut);margin-left:6px}
+.row{display:flex;gap:8px;align-items:center}
+.inp{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px}
+textarea.inp{min-height:70px;resize:vertical}
+label.f{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.sheetbg{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:88vh;overflow-y:auto;background:var(--bg);border-radius:16px 16px 0 0;padding:14px 16px calc(16px + var(--sb))}
+.sheet h2{margin:0 0 6px;font-size:18px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + var(--sb));z-index:3000;background:#263238;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;max-width:90vw;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+/* Grabar */
+.recstats{position:absolute;z-index:500;left:8px;right:8px;top:calc(var(--st) + 8px);background:var(--card);border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.2);display:grid;grid-template-columns:repeat(3,1fr);padding:8px 4px}
+.recstats div{text-align:center;padding:4px}
+.recstats b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.recstats span{font-size:11px;color:var(--mut)}
+.recctl{position:absolute;z-index:500;left:0;right:0;bottom:14px;display:flex;justify-content:center;align-items:center;gap:18px}
+.round{width:64px;height:64px;border-radius:50%;border:0;color:#fff;font-size:24px;box-shadow:0 3px 10px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+.round.big{width:78px;height:78px;font-size:30px}
+.round.small{width:52px;height:52px;font-size:20px;background:var(--card);color:var(--tx)}
+.r-red{background:#D32F2F}.r-g{background:var(--g)}.r-o{background:#F9A825}
+.followbar{position:absolute;z-index:500;left:8px;right:56px;top:calc(var(--st) + 128px);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.2);display:flex;align-items:center;gap:8px;background:#FFF3E0;color:#BF360C}
+.followbar.ok{background:#E8F5E9;color:#1B5E20}
+.followbar button{margin-left:auto;border:0;background:none;font-size:18px;color:inherit}
+.gpsinfo{position:absolute;z-index:500;left:10px;bottom:100px;background:var(--card);border-radius:10px;padding:4px 8px;font-size:11px;color:var(--mut);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.wpicon{font-size:20px;line-height:24px;text-align:center;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.pos{width:18px;height:18px;border-radius:50%;background:#1E88E5;border:3px solid #fff;box-shadow:0 0 0 2px rgba(30,136,229,.4),0 1px 4px rgba(0,0,0,.4)}
+.leaflet-control-layers-toggle{width:36px!important;height:36px!important}
+.leaflet-top{top:calc(var(--st) * 0)}
+.screen#s-record .leaflet-top{top:calc(var(--st) + 120px)}
+.tip{background:#FFFDE7;color:#5D4300;border:1px solid #FFE082;border-radius:12px;padding:10px 12px;font-size:13.5px}
+.av{width:56px;height:56px;border-radius:50%;background:var(--g);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tabsmall{display:flex;border-bottom:1px solid var(--line);margin-bottom:8px}
+.tabsmall button{flex:1;border:0;background:none;padding:10px;color:var(--mut);font-weight:600}
+.tabsmall button.on{color:var(--g);box-shadow:inset 0 -2px 0 var(--g)}
+.sugg{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:4px;max-height:200px;overflow-y:auto}
+.sugg div{padding:9px 12px;border-bottom:1px solid var(--line)}
+.wpitem{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.wpitem img{width:54px;height:54px;object-fit:cover;border-radius:8px}
+.muted{color:var(--mut);font-size:13px}
+.leaflet-popup-content{margin:10px 12px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- EXPLORA -->
+  <section class="screen on" id="s-explore">
+    <header class="top">
+      <h1>🗺️ Maprog</h1>
+      <div class="search">
+        <input id="q" type="search" placeholder="Busca rutas, GR 7, pueblos…" enterkeyhint="search" autocomplete="off">
+        <button id="btnFilters" aria-label="Filtros">⚙️</button>
+      </div>
+    </header>
+    <div class="chips" id="actChips"></div>
+    <div class="bar">
+      <select id="sort"></select>
+      <span id="count"></span>
+      <div class="seg"><button id="vList" class="on">Lista</button><button id="vMap">Mapa</button></div>
+    </div>
+    <div class="scroll" id="exList"><div class="list" id="results"></div></div>
+    <div class="mapwrap hidden" id="exMapWrap">
+      <div class="map" id="exMap"></div>
+      <button class="floatbtn" id="btnArea">🔍 Buscar en esta zona</button>
+      <button class="locbtn" id="exLoc">📍</button>
+    </div>
+  </section>
+
+  <!-- GRABAR -->
+  <section class="screen" id="s-record">
+    <div class="mapwrap">
+      <div class="map" id="recMap"></div>
+      <div class="recstats">
+        <div><b id="rTime">00:00</b><span>Tiempo</span></div>
+        <div><b id="rDist">0 m</b><span>Distancia</span></div>
+        <div><b id="rGain">0 m</b><span>Desnivel +</span></div>
+        <div><b id="rSpeed">0,0</b><span>km/h</span></div>
+        <div><b id="rAlt">–</b><span>Altitud</span></div>
+        <div><b id="rAcc">–</b><span>Precisión</span></div>
+      </div>
+      <div class="followbar hidden" id="followBar"><span id="followTxt"></span><button id="followClose" aria-label="Dejar de seguir">✕</button></div>
+      <div class="gpsinfo" id="gpsInfo">GPS apagado</div>
+      <button class="locbtn" id="recLoc" style="bottom:110px">📍</button>
+      <div class="recctl" id="recCtl"></div>
+    </div>
+  </section>
+
+  <!-- PERFIL -->
+  <section class="screen" id="s-profile">
+    <header class="top"><h1>Perfil</h1></header>
+    <div class="scroll" id="profileBody"></div>
+  </section>
+
+  <nav class="tabs">
+    <button data-tab="explore" class="on"><span class="i">🧭</span>Explora</button>
+    <button data-tab="record" class="rec"><span class="i">●</span>Grabar ruta</button>
+    <button data-tab="profile"><span class="i">👤</span>Perfil</button>
+  </nav>
+</div>
+<input type="file" id="gpxFile" class="hidden">
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
